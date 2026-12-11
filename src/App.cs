@@ -1185,6 +1185,7 @@ namespace HermesLite
                 _win.Topmost = true;
                 _docked = true;
 
+                if (_win.Visibility != System.Windows.Visibility.Visible) _win.Show();
                 StartDockFollow();
                 InjectJs("setDockMode(true)");
                 Log("已吸附到游戏窗口左侧");
@@ -1211,6 +1212,7 @@ namespace HermesLite
             }
             catch { }
             _docked = false;
+            try { if (_win.Visibility != System.Windows.Visibility.Visible) _win.Show(); } catch { }
             _win.MinWidth = 1040;               // 恢复大窗最小尺寸
             _win.MinHeight = 720;
             InjectJs("setDockMode(false)");
@@ -1240,6 +1242,14 @@ namespace HermesLite
             if (!_docked || _bound == null) return;
             try
             {
+                // 游戏最小化：隐藏小窗并保持原位，恢复后再显示（不再追到屏幕左上角）
+                if (W32.IsIconic(_bound.Handle))
+                {
+                    if (_win.Visibility == System.Windows.Visibility.Visible) _win.Hide();
+                    return;
+                }
+                if (_win.Visibility != System.Windows.Visibility.Visible) _win.Show();
+
                 W32.RECT gr;
                 if (!W32.GetWindowRect(_bound.Handle, out gr)) return;
 
@@ -1303,13 +1313,14 @@ namespace HermesLite
             if (!File.Exists(file)) { Log("脚本文件不存在：" + file); return; }
 
             // 支持 "id|loops|gapSec" 覆盖循环参数
-            int ovLoops = 0, ovGap = -1;
+            int ovLoops = 0, ovGap = -1, ovRetry = -1;
             if (!string.IsNullOrEmpty(id) && id.IndexOf('|') >= 0)
             {
                 string[] parts0 = id.Split('|');
                 id = parts0[0];
                 if (parts0.Length > 1) int.TryParse(parts0[1], out ovLoops);
                 if (parts0.Length > 2) int.TryParse(parts0[2], out ovGap);
+                if (parts0.Length > 3) int.TryParse(parts0[3], out ovRetry);
             }
 
             Dictionary<string, object> script = null;
@@ -1325,7 +1336,7 @@ namespace HermesLite
             // 应用界面上的循环参数覆盖
             try
             {
-                if (ovLoops > 0 || ovGap >= 0)
+                if (ovLoops > 0 || ovGap >= 0 || ovRetry >= 0)
                 {
                     object lc;
                     Dictionary<string, object> loopCfg;
@@ -1334,6 +1345,7 @@ namespace HermesLite
                     else { loopCfg = new Dictionary<string, object>(); script["loop"] = loopCfg; }
                     if (ovLoops > 0) loopCfg["times"] = ovLoops;
                     if (ovGap >= 0) loopCfg["intervalSec"] = ovGap;
+                    if (ovRetry >= 0) loopCfg["retry"] = ovRetry;
                 }
             }
             catch { }

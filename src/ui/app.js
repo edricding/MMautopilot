@@ -612,8 +612,8 @@ function updateRunButtons() {
 }
 setInterval(updateRunButtons, 700);
 
-/* ================= 吸附小窗 ================= */
-const DOCK = { on: false, loops: 3, gap: 30, id: '' };
+/* ================= 吸附小窗 v2 ================= */
+const DOCK = { on: false, loops: 3, gap: 30, retry: 2, order: 'seq', infinite: false, id: '' };
 
 function isEngineRunning() {
   const st = (S.engine || {}).state;
@@ -622,7 +622,6 @@ function isEngineRunning() {
 
 function setDockMode(on) {
   on = !!on;
-  if (DOCK.on === on) return;
   DOCK.on = on;
   document.body.classList.toggle('is-dock', on);
   const d = $('dock');
@@ -635,60 +634,61 @@ function renderDockScripts() {
   if (!ul) return;
   ul.innerHTML = '';
   (SCRIPTS || []).forEach(function (sc) {
+    const on = selectedScripts.indexOf(sc.id) >= 0;
     const li = document.createElement('li');
-    const on = sc.id === DOCK.id;
     li.className = on ? 'is-on' : '';
     li.setAttribute('role', 'option');
     li.setAttribute('aria-selected', on ? 'true' : 'false');
     li.tabIndex = 0;
     li.innerHTML =
+      '<svg class="chk" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6.2l2.6 2.6L10 3.4"/></svg>' +
       '<div class="row1"><b>' + esc(sc.name) + '</b><span class="dur">' + (sc.minutes || 0) + ' min</span></div>' +
       '<small>' + esc(sc.type) + ' · ' + sc.steps + ' 步</small>';
-    li.addEventListener('click', function () { DOCK.id = sc.id; renderDockScripts(); renderDock(); });
+    const toggle = function () {
+      const i = selectedScripts.indexOf(sc.id);
+      if (i >= 0) selectedScripts.splice(i, 1); else selectedScripts.push(sc.id);
+      if (!DOCK.id) DOCK.id = sc.id;
+      renderDockScripts();
+      renderDock();
+    };
+    li.addEventListener('click', toggle);
     li.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); DOCK.id = sc.id; renderDockScripts(); renderDock(); }
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
     });
     ul.appendChild(li);
   });
+  const cnt = $('dock-count');
+  if (cnt) cnt.textContent = '已选 ' + selectedScripts.length;
 }
 
 function renderDock() {
   if (!DOCK.on) return;
   const e = S.engine || {};
-  const tag = $('dock-state');
-  const map = {
-    idle: ['空闲', ''], running: ['挂机中', 'is-run'], paused: ['已暂停', 'is-pause'],
-    done: ['已完成', 'is-run'], stopped: ['已停止', 'is-pause'], error: ['异常', 'is-err']
-  };
-  const m = map[e.state] || map.idle;
-  if (tag) { tag.textContent = m[0]; tag.className = 'dock-tag ' + m[1]; }
-  const task = $('dock-task');
-  if (task) task.textContent = e.state === 'idle' || !e.state ? '选择一个脚本后开始挂机' : (e.task || '—');
-  const bar = $('dock-bar');
-  if (bar) bar.style.width = Math.max(0, Math.min(100, e.progress || 0)) + '%';
-  const pct = $('dock-pct');
-  if (pct) pct.textContent = (e.progress || 0) + '%';
-  const rounds = $('dock-rounds');
-  if (rounds) rounds.textContent = (e.rounds || 0) + ' 轮 · ' + (e.elapsed || 0) + 's';
-  const ready = $('dock-ready');
-  if (ready) {
-    ready.textContent = S.ready ? '已就绪' : '未就绪';
-    ready.className = 'dock-ready' + (S.ready ? ' is-on' : '');
+  const el2 = $('dock-elapsed');
+  if (el2) {
+    const secs = e.elapsed || 0;
+    const mm = String(Math.floor(secs / 60)).padStart(2, '0');
+    const ss = String(secs % 60).padStart(2, '0');
+    el2.textContent = '第 ' + (e.rounds || 0) + ' 轮 · ' + mm + ':' + ss;
   }
-
   const running = isEngineRunning();
   const run = $('dock-run'), stop = $('dock-stop');
-  if (run) run.disabled = !S.ready || !DOCK.id || running;
+  if (run) run.disabled = !S.ready || selectedScripts.length === 0 || running;
   if (stop) stop.disabled = !running;
 
-  const lo = $('dock-loops'), ga = $('dock-gap');
-  if (lo) lo.value = DOCK.loops;
+  const lo = $('dock-loops'), ga = $('dock-gap'), rt = $('dock-retry');
+  if (lo) lo.value = DOCK.infinite ? '∞' : DOCK.loops;
   if (ga) ga.value = DOCK.gap;
+  if (rt) rt.value = DOCK.retry;
+  const inf = $('dock-infinite');
+  if (inf) inf.setAttribute('aria-pressed', DOCK.infinite ? 'true' : 'false');
+  document.querySelectorAll('#dock-order button').forEach(function (b) {
+    b.classList.toggle('is-on', b.dataset.v === DOCK.order);
+  });
 
   const log = $('dock-log');
   if (log) {
-    const ev = (S.events || []).slice(0, 6);
-    log.innerHTML = ev.map(function (x) { return '<div>' + esc(x) + '</div>'; }).join('');
+    log.innerHTML = (S.events || []).slice(0, 6).map(function (x) { return '<div>' + esc(x) + '</div>'; }).join('');
   }
   renderDockScripts();
 }
@@ -702,35 +702,33 @@ function renderDock() {
 
   const btnDock = $('btn-dock');
   if (btnDock) btnDock.addEventListener('click', function () { post('dock:on'); });
-
   const expand = $('dock-expand');
   if (expand) expand.addEventListener('click', function () { post('dock:off'); });
-
   const close = $('dock-close');
   if (close) close.addEventListener('click', function () { post('quit'); });
 
   const run = $('dock-run');
   if (run) run.addEventListener('click', function () {
-    if (!DOCK.id) return;
-    post('start:' + DOCK.id + '|' + DOCK.loops + '|' + DOCK.gap);
+    if (!S.ready || selectedScripts.length === 0) return;
+    const loops = DOCK.infinite ? 9999 : DOCK.loops;
+    post('start:' + selectedScripts[0] + '|' + loops + '|' + DOCK.gap + '|' + DOCK.retry + '|' + DOCK.order);
   });
   const stop = $('dock-stop');
   if (stop) stop.addEventListener('click', function () { post('stop'); });
 
   document.querySelectorAll('.dock-step button').forEach(function (b) {
     b.addEventListener('click', function () {
-      if (b.dataset.dstep) {
-        DOCK.loops = Math.max(1, Math.min(999, DOCK.loops + parseInt(b.dataset.dstep, 10)));
-      } else if (b.dataset.gstep) {
-        DOCK.gap = Math.max(0, Math.min(600, DOCK.gap + parseInt(b.dataset.gstep, 10)));
-      }
+      if (b.dataset.dstep) { DOCK.loops = Math.max(1, Math.min(999, DOCK.loops + parseInt(b.dataset.dstep, 10))); }
+      else if (b.dataset.gstep) { DOCK.gap = Math.max(0, Math.min(600, DOCK.gap + parseInt(b.dataset.gstep, 10))); }
+      else if (b.dataset.rstep) { DOCK.retry = Math.max(0, Math.min(10, DOCK.retry + parseInt(b.dataset.rstep, 10))); }
       renderDock();
     });
   });
 
-  // 首次进入时自动选中第一个脚本
-  setInterval(function () {
-    if (!DOCK.on || DOCK.id) return;
-    if (SCRIPTS && SCRIPTS.length) { DOCK.id = SCRIPTS[0].id; renderDock(); }
-  }, 900);
+  const inf = $('dock-infinite');
+  if (inf) inf.addEventListener('click', function () { DOCK.infinite = !DOCK.infinite; renderDock(); });
+
+  document.querySelectorAll('#dock-order button').forEach(function (b) {
+    b.addEventListener('click', function () { DOCK.order = b.dataset.v; renderDock(); });
+  });
 })();
