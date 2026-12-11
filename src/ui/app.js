@@ -1016,3 +1016,15 @@ function initAsk() {
   });
 }
 initAsk();
+
+/* 采集坐标：打开置顶采集小窗，热键 F8 记录 / F9 下一个 / Esc 结束 */
+(function initCalib() {
+  const btn = btn-calib;
+  if (!btn) return;
+  btn.addEventListener('click', function () {
+    let id = (selectedScripts && selectedScripts[0]) || '';
+    if (!id && SCRIPTS && SCRIPTS.length) id = SCRIPTS[0].id;
+    if (!id) { alert('请先在左侧选择一个脚本'); return; }
+    post('calib:' + id);
+  });
+})();

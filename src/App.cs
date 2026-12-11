@@ -10,6 +10,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Shell;
 using System.Threading;
 using System.Windows.Threading;
+using System.Web.Script.Serialization;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 using SD = System.Drawing;
@@ -27,6 +28,64 @@ namespace HermesLite
         public static string StartPage = "";
         public static string TokenOverride = null;            // --token=xxx：固定远程 API 令牌
         public static int CornerRadius = 0;   // 0 = 用 DWM 原生平滑圆角；>0 = 用区域裁剪，半径更大但有 1px 阶梯
+
+        /// <summary>
+        /// 把采集到的坐标写回脚本：按 tap 步骤的 desc 匹配目标 Key。
+        /// scrollto 步骤写 x/y 与 tapX/tapY。
+        /// </summary>
+        public static int SaveCalibration(string scriptId, List<CalibTarget> targets)
+        {
+            string file = Path.Combine(MainWindow.AppDir, "scripts", scriptId + ".mmap");
+            if (!File.Exists(file)) return 0;
+            string json = File.ReadAllText(file, Encoding.UTF8);
+            var ser = new JavaScriptSerializer();
+            var root = ser.Deserialize<Dictionary<string, object>>(json);
+            if (root == null) return 0;
+
+            object stepsObj;
+            if (!root.TryGetValue("steps", out stepsObj)) return 0;
+            List<object> steps = stepsObj as List<object>;
+            if (steps == null) return 0;
+
+            var map = new Dictionary<string, CalibTarget>();
+            foreach (var t in targets) if (t.Done) map[t.Key] = t;
+
+            int saved = 0;
+            foreach (var so in steps)
+            {
+                var step = so as Dictionary<string, object>;
+                if (step == null) continue;
+                string op = step.ContainsKey("op") ? Convert.ToString(step["op"]) : "";
+                string desc = step.ContainsKey("desc") ? Convert.ToString(step["desc"]) : "";
+
+                string desc2 = step.ContainsKey("desc2") ? Convert.ToString(step["desc2"]) : "";
+
+                CalibTarget hit;
+                if (!map.TryGetValue(desc, out hit)) continue;
+
+                if (op == "tap")
+                {
+                    step["x"] = hit.X;
+                    step["y"] = hit.Y;
+                    saved++;
+                }
+                else if (op == "scrollto")
+                {
+                    step["x"] = hit.X; step["y"] = hit.Y; saved++;
+                    CalibTarget hit2;
+                    if (desc2.Length > 0 && map.TryGetValue(desc2, out hit2))
+                    { step["tapX"] = hit2.X; step["tapY"] = hit2.Y; }
+                }
+                else if (op == "scroll" || op == "tap")
+                {
+                    step["x"] = hit.X; step["y"] = hit.Y; saved++;
+                }
+            }
+
+            var opt = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
+            File.WriteAllText(file, opt.Serialize(root), new UTF8Encoding(false));
+            return saved;
+        }
 
         public static void L(string m)
         {
@@ -467,6 +526,7 @@ namespace HermesLite
                     case "stop": StopScript(); break;
                     case "askok": { int ix = 0; int.TryParse(arg, out ix); _runner.AnswerAsk(ix); break; }
                     case "askcancel": _runner.CancelAsk(); break;
+                    case "calib": StartCalibration(arg); break;
                     case "status": PushStatus(); break;
                     case "import": ImportScripts(); break;
                     case "folder": ScriptStore.OpenFolder(); Log("已打开脚本库文件夹"); break;
@@ -1320,6 +1380,44 @@ namespace HermesLite
             catch (Exception ex) { Log("推送选择请求失败：" + ex.Message); }
         }
 
+        /// <summary>打开坐标采集器（置顶小窗 + 全局热键）。</summary>
+        private void StartCalibration(string id)
+        {
+            try
+            {
+                if (_bound == null) { Log("请先绑定游戏窗口再采集坐标"); return; }
+                string sid = string.IsNullOrEmpty(id) ? CurrentScriptId() : id;
+                if (string.IsNullOrEmpty(sid)) { Log("没有可采集的脚本"); return; }
+                string name = sid;
+                try
+                {
+                    string f = Path.Combine(MainWindow.AppDir, "scripts", sid + ".mmap");
+                    if (File.Exists(f))
+                    {
+                        var ser = new JavaScriptSerializer();
+                        var d = ser.Deserialize<Dictionary<string, object>>(File.ReadAllText(f, Encoding.UTF8));
+                        if (d != null && d.ContainsKey("name")) name = Convert.ToString(d["name"]);
+                    }
+                }
+                catch { }
+                var w = new CalibratorWindow(_bound.Handle, sid, name);
+                w.Show();
+                Log("已打开坐标采集器：" + name);
+            }
+            catch (Exception ex) { Log("打开采集器失败：" + ex.Message); }
+        }
+
+        private string CurrentScriptId()
+        {
+            try
+            {
+                foreach (var s in ScriptStore.Load())
+                    if (_runner != null && s.Name == _runner.ScriptName) return s.Id;
+            }
+            catch { }
+            return "life-woodcutting";
+        }
+
         private void StartEngine(string id)
         {
             if (_bound == null) { Log("请先绑定游戏窗口"); return; }
@@ -1424,6 +1522,7 @@ namespace HermesLite
             {
                 switch (c)
                 {
+                    case "calib": StartCalibration(arg); break;
                     case "start": StartEngine(arg); break;
                     case "stop": StopScript(); break;
                     case "pause": PauseScript(); break;

@@ -7,10 +7,20 @@
   "author": "内置",
   "description": "打开生活技能 → 伐木，按用户选择的树木类型找到采集点并自动前往。",
   "estMinutes": 30,
-  "requires": { "game": "Mabinogi Mobile" },
-  "loop": { "times": 1, "intervalSec": 20, "onError": "retry", "retry": 2 },
+  "requires": {
+    "game": "Mabinogi Mobile"
+  },
+  "loop": {
+    "times": 1,
+    "intervalSec": 20,
+    "onError": "retry",
+    "retry": 2
+  },
   "steps": [
-    { "op": "log", "message": "准备阶段：选择伐木类型" },
+    {
+      "op": "log",
+      "message": "准备阶段：选择伐木类型"
+    },
     {
       "op": "ask",
       "id": "tree",
@@ -18,45 +28,120 @@
       "desc": "脚本会前往该树木的采集点。选错或点取消都会结束脚本。",
       "default": 0,
       "options": [
-        { "label": "樹木（Lv.1）",   "value": "tree" },
-        { "label": "尖葉樹（Lv.1）", "value": "pointy" },
-        { "label": "粗壯樹（Lv.5）", "value": "stout" },
-        { "label": "成材樹（Lv.10）", "value": "timber" },
-        { "label": "甲胃樹（Lv.20）", "value": "armor" },
-        { "label": "幽暮樹（Lv.25）", "value": "dusk" },
-        { "label": "雷擊樹（Lv.30）", "value": "thunder" }
+        {
+          "label": "樹木（Lv.1）",
+          "value": "tree"
+        },
+        {
+          "label": "尖葉樹（Lv.1）",
+          "value": "pointy"
+        },
+        {
+          "label": "粗壯樹（Lv.5）",
+          "value": "stout"
+        },
+        {
+          "label": "成材樹（Lv.10）",
+          "value": "timber"
+        },
+        {
+          "label": "甲胃樹（Lv.20）",
+          "value": "armor"
+        },
+        {
+          "label": "幽暮樹（Lv.25）",
+          "value": "dusk"
+        },
+        {
+          "label": "雷擊樹（Lv.30）",
+          "value": "thunder"
+        }
       ]
     },
-
-    { "op": "log", "message": "确认是否在游戏主界面" },
-    { "op": "wait", "ms": 600 },
-
-    { "op": "log", "message": "打开角色信息（C 键）" },
-    { "op": "key", "key": "c" },
-    { "op": "wait", "ms": 1200 },
-
-    { "op": "log", "message": "点击左侧「生活技能」" },
-    { "op": "tap", "x": 102, "y": 566, "desc": "生活技能" },
-    { "op": "wait", "ms": 1200 },
-
-    { "op": "log", "message": "点击「伐木」" },
-    { "op": "tap", "x": 490, "y": 186, "desc": "伐木" },
-    { "op": "wait", "ms": 1200 },
-
-    { "op": "log", "message": "在树木列表中选择对应的一项（列表滚动到顶部后按序号下滚）" },
+    {
+      "op": "log",
+      "message": "确认是否在游戏主界面"
+    },
+    {
+      "op": "wait",
+      "ms": 600
+    },
+    {
+      "op": "log",
+      "message": "打开角色信息（C 键）"
+    },
+    {
+      "op": "key",
+      "key": "c"
+    },
+    {
+      "op": "wait",
+      "ms": 1200
+    },
+    {
+      "op": "log",
+      "message": "点击左侧「生活技能」"
+    },
+    {
+      "op": "tap",
+      "x": 102,
+      "y": 566,
+      "desc": "生活技能"
+    },
+    {
+      "op": "wait",
+      "ms": 1200
+    },
+    {
+      "op": "log",
+      "message": "点击「伐木」"
+    },
+    {
+      "op": "tap",
+      "x": 490,
+      "y": 186,
+      "desc": "伐木"
+    },
+    {
+      "op": "wait",
+      "ms": 1200
+    },
+    {
+      "op": "log",
+      "message": "在树木列表中选择对应的一项（列表滚动到顶部后按序号下滚）"
+    },
     {
       "op": "scrollto",
-      "x": 1200, "y": 900,
+      "x": 1200,
+      "y": 900,
       "up": 12,
       "indexVar": "ask_tree_idx",
-      "tapX": 1200, "tapY": 862
+      "tapX": 1200,
+      "tapY": 862,
+      "desc": "树木列表",
+      "desc2": "树木行"
     },
-    { "op": "wait", "ms": 1200 },
-
-    { "op": "log", "message": "点击「尋找附近位置」" },
-    { "op": "tap", "x": 616, "y": 612, "desc": "尋找附近位置" },
-    { "op": "wait", "ms": 800 },
-
-    { "op": "log", "message": "已开始前往采集点" }
+    {
+      "op": "wait",
+      "ms": 1200
+    },
+    {
+      "op": "log",
+      "message": "点击「尋找附近位置」"
+    },
+    {
+      "op": "tap",
+      "x": 616,
+      "y": 612,
+      "desc": "尋找附近位置"
+    },
+    {
+      "op": "wait",
+      "ms": 800
+    },
+    {
+      "op": "log",
+      "message": "已开始前往采集点"
+    }
   ]
 }
