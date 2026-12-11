@@ -900,3 +900,51 @@ body.is-dock {
 .logpanel-grip:focus-visible { outline: 2px solid var(--violet); outline-offset: -2px; }
 
 .logpanel-body { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 20px 12px; }
+/* --- statusbar full width --- */
+.app > .statusbar {
+  flex: none !important;
+  width: 100% !important;
+  height: 30px !important;
+  margin: 0 !important;
+  padding: 0 16px !important;
+  border-top: 1px solid var(--line) !important;
+  background: var(--card) !important;
+  display: flex !important;
+  align-items: center !important;          /* 垂直居中 */
+  justify-content: space-between !important;
+  box-sizing: border-box;
+}
+.app > .statusbar .sb-item,
+.app > .statusbar .sb-log-btn,
+.app > .statusbar .sb-clock {
+  height: auto !important;                 /* 去掉固定高度，靠 flex 居中 */
+  line-height: 1 !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  margin: 0 !important;
+}
+.app > .statusbar .sb-left,
+.app > .statusbar .sb-right {
+  display: flex; align-items: center; height: 100%;
+}
+/* --- statusbar universal --- */
+/* 兜底：无论状态栏挂在哪个层级，都做成全宽、贴底、垂直居中 */
+.statusbar {
+  position: relative;
+  width: 100% !important;
+  height: 30px !important;
+  margin: 0 !important;
+  padding: 0 16px !important;
+  border: 0 !important;
+  border-top: 1px solid var(--line) !important;
+  background: var(--card) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  box-sizing: border-box;
+  flex: none !important;
+}
+.statusbar .sb-item, .statusbar .sb-log-btn, .statusbar .sb-clock {
+  height: auto !important; line-height: 1 !important;
+  padding-top: 0 !important; padding-bottom: 0 !important; margin: 0 !important;
+}
