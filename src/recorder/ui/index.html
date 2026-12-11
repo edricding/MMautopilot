@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MMRecorder</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="recorder.css">
+</head>
+<body>
+<div class="app rdr">
+
+  <header class="titlebar" id="titlebar">
+    <div class="brand">
+      <img src="logo.png" alt="" class="brand-mark rdr-mark">
+      <span class="brand-name">MM</span>
+      <span class="brand-sub">Recorder</span>
+    </div>
+    <div class="drag-zone"></div>
+    <div class="win-actions">
+      <button class="win-btn" data-cmd="min" aria-label="最小化">
+        <svg viewBox="0 0 12 12"><path d="M2 6h8"/></svg>
+      </button>
+      <button class="win-btn win-close" data-cmd="close" aria-label="关闭">
+        <svg viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="body rdr-body">
+    <div class="page-head rdr-head">
+      <div>
+        <h1>录制</h1>
+        <p>按 F9 开始录制，操作游戏；按 F10 停止，然后保存为脚本。</p>
+      </div>
+    </div>
+
+    <section class="card rdr-status" aria-label="录制状态">
+      <div class="card-head">
+        <h2>录制状态</h2>
+        <span class="tag" id="state-tag">待机</span>
+      </div>
+      <div class="rdr-timer" id="timer">00:00</div>
+      <div class="rdr-meta">
+        <span id="count">0 个事件</span>
+        <span id="hint">正在查找游戏窗口…</span>
+      </div>
+    </section>
+
+    <section class="card rdr-log" aria-label="最近记录">
+      <div class="card-head">
+        <h2>最近记录</h2>
+        <span class="tag" id="log-count">0</span>
+      </div>
+      <div class="rdr-lines" id="lines">还没有记录</div>
+    </section>
+  </div>
+
+  <footer class="rdr-foot">
+    <button class="btn rdr-toggle" id="toggle" type="button">F9 开始录制</button>
+    <button class="btn btn-soft rdr-save" id="save" type="button">保存脚本</button>
+    <p class="rdr-tip">热键：F9 开始 / F10 停止 · 保存位置：scripts 文件夹</p>
+  </footer>
+
+  <div class="boot" id="boot">
+    <span class="boot-text" id="boot-text">LOADING</span>
+  </div>
+</div>
+<script src="recorder.js"></script>
+</body>
+</html>

@@ -1,0 +1,139 @@
+/* MMRecorder —— 完全沿用 MMautopilot 的样式变量与组件，只做页面布局微调 */
+
+html, body {
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  background:
+    radial-gradient(360px 220px at 50% -8%, rgba(109, 59, 245, .10), transparent 62%),
+    radial-gradient(rgba(109, 59, 245, .05) 1px, transparent 1px) 0 0 / 20px 20px,
+    var(--bg);
+}
+
+/* 外壳：标题栏 / 内容 / 底部按钮 */
+.rdr {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  border: 1px solid var(--line);
+  box-sizing: border-box;
+}
+
+.rdr-mark {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  filter: grayscale(1);
+  box-shadow: 0 2px 8px rgba(30, 23, 51, .18);
+}
+
+.rdr-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 10px 16px 0;
+  overflow: hidden;
+}
+
+.rdr-head { padding-top: 0; }
+.rdr-head h1 { font-size: 19px; }
+.rdr-head p { margin-top: 4px; }
+
+/* 状态卡 */
+.rdr-status { padding: 14px 16px 16px; }
+.rdr-status .card-head { margin-bottom: 2px; }
+
+.rdr-timer {
+  font-family: "Cascadia Mono", Consolas, monospace;
+  font-size: 42px;
+  font-weight: 600;
+  letter-spacing: .02em;
+  color: var(--ink);
+  line-height: 1.15;
+  margin-top: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.rdr-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--ink-3);
+}
+
+.rdr-status.is-recording .rdr-timer { color: var(--red); }
+.rdr-status.is-recording .tag { background: rgba(213, 56, 74, .10); color: var(--red); }
+.rdr-status .tag.is-done { background: rgba(14, 155, 108, .10); color: var(--green); }
+
+/* 最近记录 */
+.rdr-log {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 16px 14px;
+}
+.rdr-lines {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  font-family: "Cascadia Mono", Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.9;
+  color: var(--ink-2);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.rdr-lines::-webkit-scrollbar { width: 8px; }
+.rdr-lines::-webkit-scrollbar-thumb {
+  background: var(--violet-soft);
+  border-radius: 99px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+.rdr-lines::-webkit-scrollbar-button { display: none; height: 0; }
+
+/* 底部按钮 */
+.rdr-foot {
+  flex: none;
+  padding: 12px 16px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rdr-toggle {
+  height: 46px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: var(--r-ctl);
+  background: var(--violet);
+  color: #fff;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background .16s ease, transform .06s ease;
+}
+.rdr-toggle:hover { background: var(--violet-deep); }
+.rdr-toggle:active { transform: translateY(1px); }
+.rdr-toggle:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+.rdr-toggle.is-recording { background: var(--red); }
+.rdr-toggle.is-recording:hover { background: #B92E40; }
+
+.rdr-save {
+  height: 40px;
+  font-size: 12px;
+  border-radius: var(--r-ctl);
+}
+
+.rdr-tip {
+  margin: 2px 0 0;
+  text-align: center;
+  font-size: 10px;
+  color: var(--ink-3);
+}

@@ -10,6 +10,8 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shell;
 using System.Windows.Threading;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.Wpf;
 
 namespace MMRecorder
 {
@@ -40,8 +42,7 @@ namespace MMRecorder
     }
 
     /// <summary>
-    /// MMRecorder —— 独立录制工具：F9 开始 / F10 停止 / 保存为 .mmap。
-    /// 风格与 MMautopilot 一致：白底、紫主色、圆角卡片。
+    /// MMRecorder —— 独立录制工具，界面与 MMautopilot 完全同一套（同 style.css / 同 token）。
     /// </summary>
     public class RecorderWindow : Window
     {
@@ -59,29 +60,17 @@ namespace MMRecorder
         [DllImport("user32.dll")] private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint mods, uint vk);
         [DllImport("user32.dll")] private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
         [DllImport("user32.dll")] private static extern bool ScreenToClient(IntPtr hWnd, ref POINT p);
-        [DllImport("user32.dll")] private static extern bool GetClientRect(IntPtr hWnd, out RECT r);
         [DllImport("user32.dll")] private static extern bool EnumWindows(EnumProc cb, IntPtr p);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr h, StringBuilder s, int n);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
         [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr h);
+        [DllImport("user32.dll")] private static extern bool GetClientRect(IntPtr hWnd, out RECT r);
 
         [StructLayout(LayoutKind.Sequential)] private struct POINT { public int X, Y; }
         [StructLayout(LayoutKind.Sequential)] private struct RECT { public int L, T, R, B; }
         [StructLayout(LayoutKind.Sequential)] private struct MSLLHOOKSTRUCT { public POINT pt; public uint mouseData; public uint flags; public uint time; public IntPtr extra; }
         [StructLayout(LayoutKind.Sequential)] private struct KBDLLHOOKSTRUCT { public uint vkCode; public uint scanCode; public uint flags; public uint time; public IntPtr extra; }
         private delegate bool EnumProc(IntPtr h, IntPtr p);
-
-        // 设计 token（与 MMautopilot 一致）
-        private static readonly Color CBg = Color.FromRgb(0xF7, 0xF5, 0xFC);
-        private static readonly Color CCard = Colors.White;
-        private static readonly Color CLine = Color.FromRgb(0xE9, 0xE4, 0xF6);
-        private static readonly Color CInk = Color.FromRgb(0x1E, 0x17, 0x33);
-        private static readonly Color CInk2 = Color.FromRgb(0x63, 0x5B, 0x7C);
-        private static readonly Color CInk3 = Color.FromRgb(0x9A, 0x92, 0xB0);
-        private static readonly Color CViolet = Color.FromRgb(0x6D, 0x3B, 0xF5);
-        private static readonly Color CVioletSoft = Color.FromRgb(0xF1, 0xEB, 0xFF);
-        private static readonly Color CRed = Color.FromRgb(0xD5, 0x38, 0x4A);
-        private static readonly Color CGreen = Color.FromRgb(0x0E, 0x9B, 0x6C);
 
         private readonly List<RecEvent> _events = new List<RecEvent>();
         private readonly IntPtr _game;
@@ -90,10 +79,8 @@ namespace MMRecorder
         private int _lastMoveT = -1000, _lastX = -9999, _lastY = -9999;
         private HookProc _mouseProc, _keyProc;
         private IntPtr _mouseHook, _keyHook;
-
-        private TextBlock _stateText, _countText, _timerText, _hintText, _logText;
-        private Border _stateDot;
-        private Button _toggle, _save;
+        private WebView2 _web;
+        private string _hint = "正在查找游戏窗口…";
         private DispatcherTimer _tick;
 
         public RecorderWindow()
@@ -105,7 +92,7 @@ namespace MMRecorder
             Width = 440;
             Height = 620;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
-            Background = new SolidColorBrush(CBg);
+            Background = new SolidColorBrush(Color.FromRgb(0xF7, 0xF5, 0xFC));
             Title = "MMRecorder";
             try
             {
@@ -121,27 +108,14 @@ namespace MMRecorder
             chrome.CornerRadius = new CornerRadius(0);
             WindowChrome.SetWindowChrome(this, chrome);
 
-            BuildUi();
-            StartTick();
+            _web = new WebView2();
+            var frame = new Border();
+            frame.BorderBrush = new SolidColorBrush(Color.FromRgb(0xE9, 0xE4, 0xF6));
+            frame.BorderThickness = new Thickness(1);
+            frame.Child = _web;
+            Content = frame;
 
-            Loaded += delegate
-            {
-                IntPtr h = new WindowInteropHelper(this).Handle;
-                HwndSource.FromHwnd(h).AddHook(WndProc);
-                RegisterHotKey(h, 21, MOD_NOREPEAT, VK_F9);
-                RegisterHotKey(h, 22, MOD_NOREPEAT, VK_F10);
-
-                _mouseProc = MouseHook;
-                _keyProc = KeyHook;
-                IntPtr mod = GetModuleHandle(null);
-                _mouseHook = SetWindowsHookEx(WH_MOUSE_LL, _mouseProc, mod, 0);
-                _keyHook = SetWindowsHookEx(WH_KEYBOARD_LL, _keyProc, mod, 0);
-
-                _hintText.Text = _game != IntPtr.Zero
-                    ? "已找到游戏窗口，坐标将换算为窗口内坐标"
-                    : "未找到游戏窗口，坐标将按屏幕坐标记录";
-            };
-
+            Loaded += OnLoaded;
             Closed += delegate
             {
                 try { if (_mouseHook != IntPtr.Zero) UnhookWindowsHookEx(_mouseHook); } catch { }
@@ -156,6 +130,47 @@ namespace MMRecorder
             };
         }
 
+        private async void OnLoaded(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                IntPtr h = new WindowInteropHelper(this).Handle;
+                HwndSource.FromHwnd(h).AddHook(WndProc);
+                RegisterHotKey(h, 21, MOD_NOREPEAT, VK_F9);
+                RegisterHotKey(h, 22, MOD_NOREPEAT, VK_F10);
+
+                string profile = Path.Combine(Path.GetTempPath(), "MMRecorder-webview");
+                var env = await CoreWebView2Environment.CreateAsync(null, profile);
+                await _web.EnsureCoreWebView2Async(env);
+
+                var core = _web.CoreWebView2;
+                core.Settings.AreDefaultContextMenusEnabled = false;
+                core.Settings.IsStatusBarEnabled = false;
+                core.Settings.AreDevToolsEnabled = true;
+                core.Settings.IsZoomControlEnabled = false;
+                core.WebMessageReceived += OnWebMessage;
+
+                string ui = Path.Combine(Program.AppDir, "recorder-ui", "index.html");
+                core.Navigate(new Uri(ui).AbsoluteUri);
+
+                _mouseProc = MouseHook;
+                _keyProc = KeyHook;
+                IntPtr mod = GetModuleHandle(null);
+                _mouseHook = SetWindowsHookEx(WH_MOUSE_LL, _mouseProc, mod, 0);
+                _keyHook = SetWindowsHookEx(WH_KEYBOARD_LL, _keyProc, mod, 0);
+
+                _hint = _game != IntPtr.Zero
+                    ? "已找到游戏窗口，坐标将换算为窗口内坐标"
+                    : "未找到游戏窗口，坐标将按屏幕坐标记录";
+
+                StartTick();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("MMRecorder 初始化失败：\n" + ex.Message, "MMRecorder");
+            }
+        }
+
         private static IntPtr FindGameWindow()
         {
             IntPtr found = IntPtr.Zero;
@@ -167,8 +182,9 @@ namespace MMRecorder
                 if (cls.ToString() != "UnityWndClass") return true;
                 var title = new StringBuilder(256);
                 GetWindowText(h, title, 256);
-                if (title.ToString().IndexOf("瑪奇", StringComparison.Ordinal) >= 0 ||
-                    title.ToString().IndexOf("Mabinogi", StringComparison.OrdinalIgnoreCase) >= 0)
+                string t = title.ToString();
+                if (t.IndexOf("瑪奇", StringComparison.Ordinal) >= 0 ||
+                    t.IndexOf("Mabinogi", StringComparison.OrdinalIgnoreCase) >= 0)
                 {
                     found = h;
                     return false;
@@ -178,253 +194,55 @@ namespace MMRecorder
             return found;
         }
 
-        // ================= UI =================
+        // ================= 消息 =================
 
-        private void BuildUi()
+        private void OnWebMessage(object sender, CoreWebView2WebMessageReceivedEventArgs e)
         {
-            var root = new Grid();
-            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });      // 标题栏
-            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });      // 状态卡
-            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }); // 记录列表
-            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });      // 按钮
+            string msg = "";
+            try { msg = e.TryGetWebMessageAsString(); } catch { }
+            if (msg == null) msg = "";
+            msg = msg.Trim();
+            switch (msg)
+            {
+                case "toggle": if (_recording) StopRecording(); else StartRecording(); break;
+                case "save": SaveScript(); break;
+                case "min": WindowState = WindowState.Minimized; break;
+                case "close": Close(); break;
+                case "drag": try { DragMove(); } catch { } break;
+            }
+        }
 
-            // ---- 标题栏 ----
-            var bar = new Border();
-            bar.Height = 52;
-            bar.Background = new SolidColorBrush(CVioletSoft);
-            bar.BorderBrush = new SolidColorBrush(CLine);
-            bar.BorderThickness = new Thickness(0, 0, 0, 1);
-            bar.Padding = new Thickness(16, 0, 10, 0);
-
-            var barGrid = new Grid();
-            barGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            barGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            barGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            barGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-            var logo = new Image();
-            logo.Width = 20; logo.Height = 20;
-            logo.Margin = new Thickness(0, 0, 10, 0);
+        private void PushState()
+        {
+            if (_web == null || _web.CoreWebView2 == null) return;
             try
             {
-                string ico = Path.Combine(Program.AppDir, "recorder.ico");
-                if (File.Exists(ico))
+                var sb = new StringBuilder();
+                int ms = _recording ? (int)(DateTime.UtcNow - _startAt).TotalMilliseconds : (_events.Count > 0 ? _lastT : 0);
+                sb.Append("{\"t\":\"state\",\"recording\":").Append(_recording ? "true" : "false")
+                  .Append(",\"ms\":").Append(ms)
+                  .Append(",\"count\":").Append(_events.Count)
+                  .Append(",\"hint\":\"").Append(Esc(_hint)).Append("\",\"log\":[");
+                int start = Math.Max(0, _events.Count - 8);
+                bool first = true;
+                for (int i = start; i < _events.Count; i++)
                 {
-                    var bmp = new BitmapImage();
-                    bmp.BeginInit();
-                    bmp.UriSource = new Uri(ico, UriKind.Absolute);
-                    bmp.DecodePixelWidth = 40;
-                    bmp.EndInit();
-                    logo.Source = bmp;
+                    if (!first) sb.Append(',');
+                    first = false;
+                    sb.Append('"').Append(Esc(Fmt(_events[i]))).Append('"');
                 }
+                sb.Append("]}");
+                _web.CoreWebView2.PostWebMessageAsJson(sb.ToString());
             }
             catch { }
-            barGrid.Children.Add(logo);
-
-            var brand = new TextBlock();
-            brand.Text = "MMRecorder";
-            brand.FontSize = 13;
-            brand.FontWeight = FontWeights.SemiBold;
-            brand.Foreground = new SolidColorBrush(CInk);
-            brand.VerticalAlignment = VerticalAlignment.Center;
-            Grid.SetColumn(brand, 1);
-            barGrid.Children.Add(brand);
-
-            var drag = new Border();
-            drag.Background = Brushes.Transparent;
-            drag.MouseLeftButtonDown += delegate { try { DragMove(); } catch { } };
-            Grid.SetColumn(drag, 2);
-            barGrid.Children.Add(drag);
-
-            var close = new Button();
-            close.Content = "×";
-            close.Width = 30; close.Height = 30;
-            close.Background = Brushes.Transparent;
-            close.Foreground = new SolidColorBrush(CInk3);
-            close.BorderThickness = new Thickness(0);
-            close.FontSize = 16;
-            close.Cursor = System.Windows.Input.Cursors.Hand;
-            close.Click += delegate { Close(); };
-            Grid.SetColumn(close, 3);
-            barGrid.Children.Add(close);
-
-            bar.Child = barGrid;
-            Grid.SetRow(bar, 0);
-            root.Children.Add(bar);
-
-            // ---- 状态卡 ----
-            var stateCard = new Border();
-            stateCard.Background = new SolidColorBrush(CCard);
-            stateCard.CornerRadius = new CornerRadius(14);
-            stateCard.BorderBrush = new SolidColorBrush(CLine);
-            stateCard.BorderThickness = new Thickness(1);
-            stateCard.Margin = new Thickness(16, 16, 16, 0);
-            stateCard.Padding = new Thickness(18, 16, 18, 16);
-
-            var st = new StackPanel();
-
-            var topRow = new StackPanel { Orientation = Orientation.Horizontal };
-            _stateDot = new Border();
-            _stateDot.Width = 8; _stateDot.Height = 8;
-            _stateDot.CornerRadius = new CornerRadius(4);
-            _stateDot.Background = new SolidColorBrush(CInk3);
-            _stateDot.VerticalAlignment = VerticalAlignment.Center;
-            _stateDot.Margin = new Thickness(0, 0, 7, 0);
-            topRow.Children.Add(_stateDot);
-
-            _stateText = new TextBlock();
-            _stateText.Text = "待机";
-            _stateText.FontSize = 12;
-            _stateText.FontWeight = FontWeights.SemiBold;
-            _stateText.Foreground = new SolidColorBrush(CInk2);
-            _stateText.VerticalAlignment = VerticalAlignment.Center;
-            topRow.Children.Add(_stateText);
-            st.Children.Add(topRow);
-
-            _timerText = new TextBlock();
-            _timerText.Text = "00:00";
-            _timerText.FontFamily = new FontFamily("Consolas");
-            _timerText.FontSize = 40;
-            _timerText.FontWeight = FontWeights.SemiBold;
-            _timerText.Foreground = new SolidColorBrush(CInk);
-            _timerText.Margin = new Thickness(0, 10, 0, 0);
-            st.Children.Add(_timerText);
-
-            _countText = new TextBlock();
-            _countText.Text = "0 个事件";
-            _countText.FontSize = 11;
-            _countText.Foreground = new SolidColorBrush(CInk3);
-            _countText.Margin = new Thickness(0, 2, 0, 0);
-            st.Children.Add(_countText);
-
-            _hintText = new TextBlock();
-            _hintText.Text = "正在查找游戏窗口…";
-            _hintText.FontSize = 11;
-            _hintText.TextWrapping = TextWrapping.Wrap;
-            _hintText.Foreground = new SolidColorBrush(CInk3);
-            _hintText.Margin = new Thickness(0, 12, 0, 0);
-            st.Children.Add(_hintText);
-
-            stateCard.Child = st;
-            Grid.SetRow(stateCard, 1);
-            root.Children.Add(stateCard);
-
-            // ---- 最近记录 ----
-            var logCard = new Border();
-            logCard.Background = new SolidColorBrush(CCard);
-            logCard.CornerRadius = new CornerRadius(14);
-            logCard.BorderBrush = new SolidColorBrush(CLine);
-            logCard.BorderThickness = new Thickness(1);
-            logCard.Margin = new Thickness(16, 12, 16, 0);
-            logCard.Padding = new Thickness(16, 12, 16, 12);
-
-            var logStack = new StackPanel();
-            var logHead = new TextBlock();
-            logHead.Text = "最近记录";
-            logHead.FontSize = 10;
-            logHead.FontWeight = FontWeights.SemiBold;
-            logHead.Foreground = new SolidColorBrush(CInk3);
-            logHead.Margin = new Thickness(0, 0, 0, 8);
-            logStack.Children.Add(logHead);
-
-            _logText = new TextBlock();
-            _logText.Text = "还没有记录";
-            _logText.FontFamily = new FontFamily("Consolas");
-            _logText.FontSize = 11;
-            _logText.LineHeight = 20;
-            _logText.Foreground = new SolidColorBrush(CInk2);
-            logStack.Children.Add(_logText);
-
-            logCard.Child = logStack;
-            Grid.SetRow(logCard, 2);
-            root.Children.Add(logCard);
-
-            // ---- 按钮区 ----
-            var foot = new StackPanel();
-            foot.Margin = new Thickness(16, 12, 16, 16);
-
-            _toggle = new Button();
-            _toggle.Height = 46;
-            _toggle.Content = "F9 开始录制";
-            _toggle.FontSize = 13;
-            _toggle.FontWeight = FontWeights.SemiBold;
-            _toggle.Foreground = Brushes.White;
-            _toggle.Background = new SolidColorBrush(CViolet);
-            _toggle.BorderThickness = new Thickness(0);
-            _toggle.Cursor = System.Windows.Input.Cursors.Hand;
-            _toggle.Click += delegate { if (_recording) StopRecording(); else StartRecording(); };
-            foot.Children.Add(_toggle);
-
-            _save = new Button();
-            _save.Height = 40;
-            _save.Content = "保存脚本";
-            _save.Margin = new Thickness(0, 8, 0, 0);
-            _save.FontSize = 12;
-            _save.Foreground = new SolidColorBrush(CViolet);
-            _save.Background = new SolidColorBrush(CVioletSoft);
-            _save.BorderThickness = new Thickness(0);
-            _save.Cursor = System.Windows.Input.Cursors.Hand;
-            _save.Click += delegate { SaveScript(); };
-            foot.Children.Add(_save);
-
-            var tip = new TextBlock();
-            tip.Text = "热键：F9 开始 / F10 停止 · 保存位置：scripts 文件夹";
-            tip.FontSize = 10;
-            tip.Margin = new Thickness(0, 10, 0, 0);
-            tip.HorizontalAlignment = HorizontalAlignment.Center;
-            tip.Foreground = new SolidColorBrush(CInk3);
-            foot.Children.Add(tip);
-
-            Grid.SetRow(foot, 3);
-            root.Children.Add(foot);
-
-            Content = root;
         }
 
-        // ================= 录制 =================
+        private int _lastT;
 
-        private int NowMs() { return (int)(DateTime.UtcNow - _startAt).TotalMilliseconds; }
-
-        private void StartRecording()
+        private static string Esc(string s)
         {
-            _events.Clear();
-            _recording = true;
-            _startAt = DateTime.UtcNow;
-            _lastMoveT = -1000; _lastX = -9999; _lastY = -9999;
-            _stateDot.Background = new SolidColorBrush(CRed);
-            _stateText.Text = "录制中";
-            _stateText.Foreground = new SolidColorBrush(CRed);
-            _toggle.Content = "F10 停止录制";
-            _toggle.Background = new SolidColorBrush(CRed);
-            _timerText.Text = "00:00";
-            _countText.Text = "0 个事件";
-            _logText.Text = "录制中…";
-        }
-
-        private void StopRecording()
-        {
-            if (!_recording) return;
-            _recording = false;
-            _stateDot.Background = new SolidColorBrush(CGreen);
-            _stateText.Text = "已停止";
-            _stateText.Foreground = new SolidColorBrush(CGreen);
-            _toggle.Content = "F9 开始录制";
-            _toggle.Background = new SolidColorBrush(CViolet);
-            _countText.Text = _events.Count + " 个事件，可保存";
-            RenderEvents();
-        }
-
-        private void RenderEvents()
-        {
-            var sb = new StringBuilder();
-            int start = Math.Max(0, _events.Count - 6);
-            for (int i = start; i < _events.Count; i++)
-            {
-                var e = _events[i];
-                if (sb.Length > 0) sb.Append('\n');
-                sb.Append(Fmt(e));
-            }
-            _logText.Text = sb.Length > 0 ? sb.ToString() : "还没有记录";
+            if (string.IsNullOrEmpty(s)) return "";
+            return s.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "").Replace("\n", "\\n");
         }
 
         private static string Fmt(RecEvent e)
@@ -437,6 +255,29 @@ namespace MMRecorder
             return t + "  " + e.Kind;
         }
 
+        // ================= 录制 =================
+
+        private int NowMs() { return (int)(DateTime.UtcNow - _startAt).TotalMilliseconds; }
+
+        private void StartRecording()
+        {
+            _events.Clear();
+            _recording = true;
+            _startAt = DateTime.UtcNow;
+            _lastMoveT = -1000; _lastX = -9999; _lastY = -9999;
+            _hint = "录制中：操作游戏即可，按 F10 停止";
+            PushState();
+        }
+
+        private void StopRecording()
+        {
+            if (!_recording) return;
+            _recording = false;
+            _lastT = NowMs();
+            _hint = _events.Count > 0 ? "已停止，可以保存脚本" : "没有录到内容，重新按 F9 开始";
+            PushState();
+        }
+
         private void AddEvent(string kind, int x, int y, int data, string key)
         {
             if (!_recording) return;
@@ -444,8 +285,7 @@ namespace MMRecorder
             e.T = NowMs();
             e.Kind = kind; e.X = x; e.Y = y; e.Data = data; e.Key = key;
             _events.Add(e);
-            if (_events.Count <= 30) RenderEvents();
-            _countText.Text = _events.Count + " 个事件";
+            _lastT = e.T;
         }
 
         private void ToClient(ref POINT p)
@@ -533,15 +373,10 @@ namespace MMRecorder
         private void StartTick()
         {
             _tick = new DispatcherTimer();
-            _tick.Interval = TimeSpan.FromMilliseconds(150);
-            _tick.Tick += delegate
-            {
-                if (!_recording) return;
-                var ts = DateTime.UtcNow - _startAt;
-                _timerText.Text = ((int)ts.TotalMinutes).ToString("00") + ":" + ts.Seconds.ToString("00");
-                _countText.Text = _events.Count + " 个事件";
-            };
+            _tick.Interval = TimeSpan.FromMilliseconds(140);
+            _tick.Tick += delegate { PushState(); };
             _tick.Start();
+            PushState();
         }
 
         // ================= 保存 =================
@@ -550,20 +385,20 @@ namespace MMRecorder
         {
             if (_events.Count == 0)
             {
-                _hintText.Text = "还没有录制内容，先按 F9 开始录制";
+                _hint = "还没有录制内容，先按 F9 开始录制";
+                PushState();
                 return;
             }
             try
             {
                 int steps = Save();
-                _hintText.Text = "已保存 " + steps + " 步：" + _lastFile;
-                _hintText.Foreground = new SolidColorBrush(CGreen);
-                RenderEvents();
+                _hint = "已保存 " + steps + " 步：" + _lastFile;
+                PushState();
             }
             catch (Exception ex)
             {
-                _hintText.Text = "保存失败：" + ex.Message;
-                _hintText.Foreground = new SolidColorBrush(CRed);
+                _hint = "保存失败：" + ex.Message;
+                PushState();
             }
         }
 

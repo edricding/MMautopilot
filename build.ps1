@@ -73,6 +73,8 @@ $recArgs += '/r:"' + (Join-Path $wpf 'WindowsBase.dll') + '"'
 $recArgs += '/r:"' + (Join-Path $fw  'System.Xaml.dll') + '"'
 $recArgs += '/r:"' + (Join-Path $fw  'System.dll') + '"'
 $recArgs += '/r:"' + (Join-Path $fw  'System.Core.dll') + '"'
+$recArgs += '/r:"' + (Join-Path $lib 'Microsoft.Web.WebView2.Core.dll') + '"'
+$recArgs += '/r:"' + (Join-Path $lib 'Microsoft.Web.WebView2.Wpf.dll') + '"'
 $recArgs += $recSrcs
 Write-Host 'compiling MMRecorder...' -ForegroundColor DarkGray
 & $csc $recArgs | ForEach-Object { Write-Host $_ }
@@ -111,6 +113,10 @@ foreach ($d in @('templates', 'scripts')) {
     Copy-Item $srcDir $dstDir -Recurse -Force
   }
 }
+
+Remove-Item (Join-Path $bin 'recorder-ui') -Recurse -Force -ErrorAction SilentlyContinue
+Copy-Item (Join-Path $here 'src\recorder\ui') (Join-Path $bin 'recorder-ui') -Recurse -Force
+Copy-Item (Join-Path $here 'src\ui\style.css') (Join-Path $bin 'recorder-ui\style.css') -Force
 
 Remove-Item (Join-Path $bin 'ui') -Recurse -Force -ErrorAction SilentlyContinue
 Copy-Item (Join-Path $here 'src\ui') (Join-Path $bin 'ui') -Recurse -Force
