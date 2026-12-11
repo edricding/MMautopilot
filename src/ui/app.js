@@ -307,7 +307,10 @@ el.bindBtn.addEventListener('click', () => { if (S.selected >= 0) postLoading('b
 el.calBtn.addEventListener('click', () => postLoading('verify'));
 el.gotoScripts.addEventListener('click', () => { if (!el.gotoScripts.disabled) activatePage('scripts'); });
 if (el.startBtn) {
-  el.startBtn.addEventListener('click', () => post('start:dungeon-farm'));
+  el.startBtn.addEventListener('click', () => {
+    if (isEngineRunning()) { post('stop'); return; }
+    post('start:dungeon-farm');
+  });
   el.pauseBtn.addEventListener('click', () => post('pause'));
   el.stopBtn.addEventListener('click', () => post('stop'));
 }
@@ -597,7 +600,11 @@ function updateRunButtons() {
     el.pauseBtn.textContent = e.state === 'paused' ? '继续' : '暂停';
   }
   if (el.stopBtn) el.stopBtn.disabled = !running;
-  if (el.startBtn) el.startBtn.disabled = !S.ready || running;
+  if (el.startBtn) {
+    el.startBtn.disabled = !S.ready && !running;
+    el.startBtn.textContent = running ? '停止挂机' : '开始挂机';
+    el.startBtn.classList.toggle('is-stop', running);
+  }
   if (runBtn) runBtn.disabled = !S.ready || running || selectedScripts.length === 0;
 }
 setInterval(updateRunButtons, 700);
