@@ -39,6 +39,21 @@ namespace HermesLite
         /// 按「行聚合 + 左右列」取值，不依赖标签文字 OCR（标签偶尔会认错）。
         /// </summary>
         // ---------------- 图标模板（金币/银币/魔族贡品）----------------
+        /// <summary>调试：把裁剪区域存盘（排查用）</summary>
+        private static void DebugDump(Bitmap src, Rectangle rc, string tag)
+        {
+            try
+            {
+                string dir = System.IO.Path.Combine(MainWindow.AppDir, "panel-debug");
+                System.IO.Directory.CreateDirectory(dir);
+                rc.Intersect(new Rectangle(0, 0, src.Width, src.Height));
+                if (rc.Width <= 0 || rc.Height <= 0) return;
+                using (Bitmap c = src.Clone(rc, src.PixelFormat))
+                    c.Save(System.IO.Path.Combine(dir, tag + ".png"), System.Drawing.Imaging.ImageFormat.Png);
+            }
+            catch { }
+        }
+
         private static Bitmap _tplGold, _tplSilver, _tplTribute;
 
         private static Bitmap LoadTpl(string name)
@@ -232,46 +247,95 @@ namespace HermesLite
 
         private static long ReadIntByIcon(Bitmap bmp, System.Drawing.Point icon, int limitX)
         {
-            string text = OcrAreaText(bmp, ValueArea(bmp, icon, limitX));
-            string d = digitsOf(text);
-            if (d.Length == 0 || d.Length > 12) return -1;
-            long v;
-            return long.TryParse(d, out v) ? v : -1;
+            int x1 = Math.Max(0, icon.X + 470);
+            int x2 = Math.Min(bmp.Width, Math.Min(limitX, icon.X + 680));
+            int y1 = Math.Max(0, icon.Y - 46);
+            int y2 = Math.Min(bmp.Height, icon.Y + 10);
+            if (x2 - x1 < 30) return -1;
+            Rectangle band = new Rectangle(x1, y1, x2 - x1, y2 - y1);
+            DebugDump(bmp, band, "int_" + icon.X + "_" + icon.Y);
+
+            int[] scales = new int[] { 4, 6, 3 };
+            for (int i = 0; i < scales.Length; i++)
+            {
+                string text = OcrAreaTextScale(bmp, band, scales[i]);
+                string d = digitsOf(text);
+                if (d.Length > 0 && d.Length <= 12)
+                {
+                    long v;
+                    if (long.TryParse(d, out v)) return v;
+                }
+            }
+            return -1;
         }
 
         private static bool ReadFracByIcon(Bitmap bmp, System.Drawing.Point icon, int limitX,
                                            out long value, out long cap)
         {
             value = -1; cap = -1;
-            string text = OcrAreaText(bmp, ValueArea(bmp, icon, limitX));
-            if (text.Length == 0) return false;
 
-            var m = System.Text.RegularExpressions.Regex.Match(text, "(\\d{1,9})/(\\d{1,9})");
-            if (m.Success)
+            // 数值文字在图标中心略偏上
+            int x1 = Math.Max(0, icon.X + 528);
+            int x2 = Math.Min(bmp.Width, Math.Min(limitX, icon.X + 628));
+            int y1 = Math.Max(0, icon.Y - 44);
+            int y2 = Math.Min(bmp.Height, icon.Y + 6);
+            if (x2 - x1 < 30) return false;
+            Rectangle band = new Rectangle(x1, y1, x2 - x1, y2 - y1);
+            DebugDump(bmp, band, "frac_" + icon.X + "_" + icon.Y);
+
+            long v, c;
+            string dbg;
+
+            // ① 字模识别（投影分割 + 模板匹配，不开 OCR 子进程）
+            if (DigitReader.ReadFraction(bmp, band, false, out v, out c, out dbg)) { value = v; cap = c; return true; }
+            if (DigitReader.ReadFraction(bmp, band, true, out v, out c, out dbg)) { value = v; cap = c; return true; }
+
+            // ② 回退：裁剪放大 OCR，尝试多个倍数
+            int[] scales = new int[] { 12, 10, 8, 6 };
+            for (int i = 0; i < scales.Length; i++)
             {
-                long a, b;
-                if (long.TryParse(m.Groups[1].Value, out a) && long.TryParse(m.Groups[2].Value, out b))
-                { value = a; cap = b; return true; }
-            }
-            // 没有斜杠：拆成两段数字（分子/分母）
-            var groups = new List<string>();
-            string cur = "";
-            for (int i = 0; i < text.Length; i++)
-            {
-                if (text[i] >= '0' && text[i] <= '9') cur += text[i];
-                else if (cur.Length > 0) { groups.Add(cur); cur = ""; }
-            }
-            if (cur.Length > 0) groups.Add(cur);
-            if (groups.Count >= 2)
-            {
-                long a, b;
-                if (long.TryParse(groups[0], out a) && long.TryParse(groups[1], out b))
-                { value = a; cap = b; return true; }
+                string text = OcrAreaTextScale(bmp, band, scales[i]);
+                if (ParseFractionText(text, out v, out c)) { value = v; cap = c; return true; }
             }
             return false;
         }
 
-        /// <summary>图标右侧、同一行，数字类 OCR 词。</summary>
+        /// <summary>按指定倍数裁剪放大后 OCR，返回只含数字与斜杠的文本。</summary>
+        private static string OcrAreaTextScale(Bitmap bmp, Rectangle area, int scale)
+        {
+            string text = "";
+            List<OcrWord> ws = Ocr.ReadWords(bmp, area, scale, false);
+            if (ws.Count == 0) ws = Ocr.ReadWords(bmp, area, scale, true, 200);
+            for (int i = 0; i < ws.Count; i++)
+            {
+                string t = ws[i].Text ?? "";
+                for (int k = 0; k < t.Length; k++)
+                {
+                    char ch = t[k];
+                    if (ch >= '0' && ch <= '9') text += ch;
+                    else if (ch == '/' || ch == '|' || ch == '丨') text += '/';
+                }
+            }
+            return text;
+        }
+
+        /// <summary>从 "83/100" / "1/10" 这类文本解析分子分母。</summary>
+        private static bool ParseFractionText(string text, out long value, out long cap)
+        {
+            value = -1; cap = -1;
+            if (string.IsNullOrEmpty(text)) return false;
+            int slash = text.IndexOf('/');
+            if (slash <= 0) return false;
+            string a = text.Substring(0, slash);
+            string b = text.Substring(slash + 1);
+            long va, vb;
+            if (a.Length == 0 || b.Length == 0) return false;
+            if (!long.TryParse(a, out va) || !long.TryParse(b, out vb)) return false;
+            if (va < 0 || vb <= 0) return false;
+            value = va; cap = vb;
+            return true;
+        }
+
         private static List<OcrWord> RightOf(List<OcrWord> words, System.Drawing.Point icon)
         {
             return RightOf(words, icon, int.MaxValue);
