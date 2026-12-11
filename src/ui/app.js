@@ -742,10 +742,23 @@ function eventClass(msg) {
   return '';
 }
 
+const LOGBUF = { lines: [], seen: {} };
+function pushLogEvents(evs) {
+  (evs || []).forEach(function (ev) {
+    if (!ev || LOGBUF.seen[ev]) return;
+    LOGBUF.seen[ev] = 1;
+    LOGBUF.lines.push(ev);
+  });
+  if (LOGBUF.lines.length > 200) LOGBUF.lines.length = 200;
+  // 清理 seen 里已滚出缓冲的记录，避免无限增长
+  if (Object.keys(LOGBUF.seen).length > 400) LOGBUF.seen = {};
+}
+
 function renderConsole() {
   const body = $('console-body');
   if (!body) return;
-  const evs = S.events || [];
+  pushLogEvents(S.events);
+  const evs = LOGBUF.lines;
   body.innerHTML = evs.map(function (ev, i) {
     const p = parseEvent(ev);
     return '<div class="ln ' + eventClass(p.m) + (i === 0 ? ' is-new' : '') + '">' +
@@ -758,12 +771,13 @@ function renderConsole() {
 function renderDockLog() {
   const box = $('dock-log');
   if (!box) return;
-  box.innerHTML = (S.events || []).map(function (ev) {
+  pushLogEvents(S.events);
+  box.innerHTML = LOGBUF.lines.map(function (ev) {
     const p = parseEvent(ev);
     return '<div><span class="t">' + esc(p.t) + '</span>' + esc(p.m) + '</div>';
   }).join('');
   const meta = $('dock-log-meta');
-  if (meta) meta.textContent = (S.events || []).length + ' 条';
+  if (meta) meta.textContent = LOGBUF.lines.length + ' 条';
 }
 
 /** 通用竖向拖拽：dragEl 拖动 -> 调整 target 的高度变量 */
@@ -806,11 +820,11 @@ function makeSplitter(dragEl, opts) {
       apply: function (h) { con.style.setProperty('--console-h', h + 'px'); },
       done: function () { localStorage.setItem('consoleH', String(Math.round(con.getBoundingClientRect().height))); }
     });
-    const tgl = $('console-toggle');
+    const tgl = $('sb-windows');
     if (tgl) tgl.addEventListener('click', function () {
       const collapsed = con.classList.toggle('is-collapsed');
-      tgl.textContent = collapsed ? '展开' : '收起';
       tgl.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+      tgl.title = collapsed ? '展开运行日志' : '收起运行日志';
     });
   }
 
@@ -829,3 +843,24 @@ function makeSplitter(dragEl, opts) {
     });
   }
 })();
+
+/* 日志兜底：如果状态消息里没带事件，直接拉一次 /api/status 补历史 */
+function fetchLogHistory() {
+  try {
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', '/api/status?t=' + Date.now(), true);
+    xhr.timeout = 3000;
+    xhr.onload = function () {
+      if (xhr.status !== 200) return;
+      try {
+        var d = JSON.parse(xhr.responseText);
+        pushLogEvents(d.events);
+        renderConsole();
+        renderDockLog();
+      } catch (e) {}
+    };
+    xhr.send();
+  } catch (e) {}
+}
+setInterval(function () { if (!LOGBUF.lines.length) fetchLogHistory(); }, 1500);
+fetchLogHistory();

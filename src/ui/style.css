@@ -714,3 +714,41 @@ body.is-dock {
   font-family: ui-monospace, "Cascadia Mono", Consolas, "Microsoft YaHei UI", monospace; }
 .dock-log div { padding: 1px 0; }
 .dock-log .t { color: #B9B2CB; margin-right: 6px; }
+/* --- console v2 --- */
+/* 控制台做成与页面卡片同款的圆角卡：左右留白与页面一致 */
+.console {
+  flex: none; height: var(--console-h, 190px);
+  margin: 0 24px 10px; border: 1px solid var(--line-soft);
+  border-radius: var(--r-card); background: var(--card);
+  box-shadow: var(--shadow); overflow: hidden;
+}
+.console.is-collapsed { height: 0 !important; margin-bottom: 0; border-width: 0; }
+
+.console-grip { height: 10px; margin-top: -5px; position: relative; z-index: 2; }
+.console-grip::after { background: var(--line); }
+
+.console-head { height: 36px; padding: 0 14px; border-bottom: 1px solid var(--line-soft); }
+.console-title { font-size: 11px; letter-spacing: .06em; color: var(--ink-3); }
+.console-meta { font-size: 10px; color: var(--ink-3); }
+.console-live { width: 6px; height: 6px; }
+
+.console-body {
+  padding: 8px 14px 12px; font-size: 11px; line-height: 1.75;
+  color: var(--ink-3); background: var(--card);
+}
+.console-body .ln { grid-template-columns: 64px 1fr; gap: 12px; padding: 1px 0; }
+.console-body .ln time { color: #BCB4CE; }
+.console-body .ln span { color: var(--ink-2); }
+.console-body .ln.is-new span { color: var(--ink); font-weight: 500; }
+.console-body .ln.is-err span { color: var(--red); }
+.console-body .ln.is-ok span { color: var(--green); }
+
+/* 状态栏里的日志开关：看起来是文字，hover 才显形为按钮 */
+.sb-btn {
+  border: 0; background: transparent; padding: 2px 8px; margin: -2px -4px;
+  border-radius: var(--r-pill); font: inherit; color: inherit; cursor: pointer;
+  transition: background .16s ease, color .16s ease;
+}
+.sb-btn:hover { background: var(--violet-soft); color: var(--violet-deep); }
+.sb-btn:focus-visible { outline: 2px solid var(--violet); outline-offset: 1px; }
+.sb-btn[aria-expanded="false"] { color: var(--ink-3); }
