@@ -135,25 +135,140 @@ namespace HermesLite
 
             int maxY = (int)(bmp.Height * 0.78);
             Rectangle area = new Rectangle(0, 0, bmp.Width, maxY);
-            List<OcrWord> words = Ocr.ReadWords(bmp, area, 1, false);
-            r.Debug = "words=" + words.Count;
 
             double sc;
             System.Drawing.Point? gp = FindIcon(bmp, Tpl("gold"), out sc, maxY);
             System.Drawing.Point? sp = FindIcon(bmp, Tpl("silver"), out sc, maxY);
             System.Drawing.Point? tp = FindIcon(bmp, Tpl("tribute"), out sc, maxY);
-            r.Debug += " icons=" + (gp.HasValue ? "G" : "-") + (sp.HasValue ? "S" : "-") + (tp.HasValue ? "T" : "-");
+            r.Debug = "icons=" + (gp.HasValue ? "G" : "-") + (sp.HasValue ? "S" : "-") + (tp.HasValue ? "T" : "-");
 
-            int goldLimit = sp.HasValue ? sp.Value.X : bmp.Width;   // 金幣只在金币图标与银币图标之间
-            if (gp.HasValue) r.Gold = ReadNumberRightOf(words, gp.Value, goldLimit);
+            // 第 1 次：整屏 OCR（原始分辨率，之前这种最稳）
+            List<OcrWord> words = Ocr.ReadWords(bmp, area, 1, false);
+            PickValues(r, words, gp, sp, tp, bmp.Width);
+
+            // 缺值兜底：只对该图标右侧的小区域放大补读（每缺一个才多一次 OCR）
+            if (r.Gold < 0 && gp.HasValue)
+            {
+                int limit = sp.HasValue ? sp.Value.X - 20 : bmp.Width;
+                long g = ReadIntByIcon(bmp, gp.Value, limit);
+                if (g >= 0) r.Gold = g;
+            }
             long v, c;
-            if (sp.HasValue && ReadFracRightOf(words, sp.Value, out v, out c)) { r.Silver = v; r.SilverCap = c; }
-            if (tp.HasValue && ReadFracRightOf(words, tp.Value, out v, out c)) { r.Tribute = v; r.TributeCap = c; }
+            if (r.Silver < 0 && sp.HasValue && ReadFracByIcon(bmp, sp.Value, bmp.Width, out v, out c))
+            { r.Silver = v; r.SilverCap = c; }
+            if (r.Tribute < 0 && tp.HasValue && ReadFracByIcon(bmp, tp.Value, bmp.Width, out v, out c))
+            { r.Tribute = v; r.TributeCap = c; }
 
             r.Ok = (r.Gold >= 0 && r.Silver >= 0 && r.Tribute >= 0);
             r.Debug += " g=" + r.Gold + " s=" + r.Silver + "/" + r.SilverCap +
                        " t=" + r.Tribute + "/" + r.TributeCap;
             return r;
+        }
+
+        private static void PickValues(Result r, List<OcrWord> words,
+                                       System.Drawing.Point? gp, System.Drawing.Point? sp,
+                                       System.Drawing.Point? tp, int width)
+        {
+            if (words == null || words.Count == 0) return;
+            long v, c;
+            if (r.Gold < 0 && gp.HasValue)
+            {
+                int limit = sp.HasValue ? sp.Value.X - 20 : width;
+                long g = ReadIntRightOf(words, gp.Value, limit);
+                if (g >= 0) r.Gold = g;
+            }
+            if (r.Silver < 0 && sp.HasValue && ReadFracRightOf(words, sp.Value, out v, out c))
+            { r.Silver = v; r.SilverCap = c; }
+            if (r.Tribute < 0 && tp.HasValue && ReadFracRightOf(words, tp.Value, out v, out c))
+            { r.Tribute = v; r.TributeCap = c; }
+        }
+
+        /// <summary>图标右侧同一行的整数（限定 x 上界）。</summary>
+        private static long ReadIntRightOf(List<OcrWord> words, System.Drawing.Point icon, int limitX)
+        {
+            List<OcrWord> picked = RightOf(words, icon, limitX);
+            string text = "";
+            for (int i = 0; i < picked.Count && i < 6; i++) text += picked[i].Text;
+            string d = digitsOf(text);
+            if (d.Length == 0 || d.Length > 12) return -1;
+            long v;
+            return long.TryParse(d, out v) ? v : -1;
+        }
+
+        // ---------------- 按图标裁剪的数值读取（小字号更准） ----------------
+
+        /// <summary>裁出图标右侧的值区域：宽 620、高 110，围绕图标中心。</summary>
+        private static Rectangle ValueArea(Bitmap bmp, System.Drawing.Point icon, int limitX)
+        {
+            int x1 = Math.Max(icon.X + 20, icon.X);
+            int x2 = Math.Min(limitX, bmp.Width);
+            int y1 = Math.Max(0, icon.Y - 58);
+            int y2 = Math.Min(bmp.Height, icon.Y + 58);
+            if (x2 - x1 < 40) x2 = Math.Min(bmp.Width, x1 + 620);
+            return new Rectangle(x1, y1, Math.Max(40, x2 - x1), Math.Max(30, y2 - y1));
+        }
+
+        /// <summary>把一块区域放大后 OCR（先二值化，失败再试原图），返回拼好的文本。</summary>
+        private static string OcrAreaText(Bitmap bmp, Rectangle area)
+        {
+            string text = "";
+            List<OcrWord> ws = Ocr.ReadWords(bmp, area, 3, true, 200);
+            if (ws.Count == 0) ws = Ocr.ReadWords(bmp, area, 3, false);
+            if (ws.Count == 0) ws = Ocr.ReadWords(bmp, area, 2, true, 230);
+            for (int i = 0; i < ws.Count; i++)
+            {
+                string t = ws[i].Text ?? "";
+                string c = "";
+                for (int k = 0; k < t.Length; k++)
+                {
+                    char ch = t[k];
+                    if (ch >= '0' && ch <= '9') c += ch;
+                    else if (ch == '/' || ch == '|' || ch == '丨' || ch == '／') c += '/';
+                }
+                text += c;
+            }
+            return text;
+        }
+
+        private static long ReadIntByIcon(Bitmap bmp, System.Drawing.Point icon, int limitX)
+        {
+            string text = OcrAreaText(bmp, ValueArea(bmp, icon, limitX));
+            string d = digitsOf(text);
+            if (d.Length == 0 || d.Length > 12) return -1;
+            long v;
+            return long.TryParse(d, out v) ? v : -1;
+        }
+
+        private static bool ReadFracByIcon(Bitmap bmp, System.Drawing.Point icon, int limitX,
+                                           out long value, out long cap)
+        {
+            value = -1; cap = -1;
+            string text = OcrAreaText(bmp, ValueArea(bmp, icon, limitX));
+            if (text.Length == 0) return false;
+
+            var m = System.Text.RegularExpressions.Regex.Match(text, "(\\d{1,9})/(\\d{1,9})");
+            if (m.Success)
+            {
+                long a, b;
+                if (long.TryParse(m.Groups[1].Value, out a) && long.TryParse(m.Groups[2].Value, out b))
+                { value = a; cap = b; return true; }
+            }
+            // 没有斜杠：拆成两段数字（分子/分母）
+            var groups = new List<string>();
+            string cur = "";
+            for (int i = 0; i < text.Length; i++)
+            {
+                if (text[i] >= '0' && text[i] <= '9') cur += text[i];
+                else if (cur.Length > 0) { groups.Add(cur); cur = ""; }
+            }
+            if (cur.Length > 0) groups.Add(cur);
+            if (groups.Count >= 2)
+            {
+                long a, b;
+                if (long.TryParse(groups[0], out a) && long.TryParse(groups[1], out b))
+                { value = a; cap = b; return true; }
+            }
+            return false;
         }
 
         /// <summary>图标右侧、同一行，数字类 OCR 词。</summary>
@@ -170,7 +285,7 @@ namespace HermesLite
                 OcrWord w = words[i];
                 if (w.X <= icon.X) continue;
                 if (w.X >= limitX) continue;
-                if (Math.Abs(w.Y - icon.Y) > 36) continue;
+                if (Math.Abs(w.Y - icon.Y) > 58) continue;
                 string t = w.Text ?? "";
                 if (t.Length == 0) continue;
                 bool ok = false;

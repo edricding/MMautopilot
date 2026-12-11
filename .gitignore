@@ -27,3 +27,12 @@ shots/
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# 抓包产物
+tools/capture*.txt
+tools/capture*.log
+tools/markers*.txt
+tools/snap-*.png
+tools/*.pyc
+__pycache__/
+
