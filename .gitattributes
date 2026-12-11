@@ -1,0 +1,17 @@
+# 统一换行符，避免 Windows / 其他平台 diff 噪音
+* text=auto
+*.cs      text eol=crlf
+*.ps1     text eol=crlf
+*.cmd     text eol=crlf
+*.js      text eol=lf
+*.css     text eol=lf
+*.html    text eol=lf
+*.json    text eol=lf
+*.mmap    text eol=lf
+*.md      text eol=lf
+
+# 二进制
+*.png     binary
+*.ico     binary
+*.dll     binary
+*.exe     binary
