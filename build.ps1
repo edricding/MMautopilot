@@ -52,11 +52,41 @@ if ($LASTEXITCODE -ne 0) {
   exit 1
 }
 
+
+# ---- MMRecorder（独立录制工具）----
+$recOut = Join-Path $bin 'MMRecorder.exe'
+$recSrcs = @()
+foreach ($f in Get-ChildItem (Join-Path $here 'src\recorder\*.cs')) {
+  $recSrcs += '"' + $f.FullName + '"'
+}
+$recArgs = @()
+$recArgs += '/nologo'
+$recArgs += '/target:winexe'
+$recArgs += '/platform:x64'
+$recArgs += '/optimize+'
+$recArgs += '/out:"' + $recOut + '"'
+$recArgs += '/win32manifest:"' + (Join-Path $here 'src\app.manifest') + '"'
+$recArgs += '/win32icon:"' + (Join-Path $here 'assets\icon\recorder.ico') + '"'
+$recArgs += '/r:"' + (Join-Path $wpf 'PresentationFramework.dll') + '"'
+$recArgs += '/r:"' + (Join-Path $wpf 'PresentationCore.dll') + '"'
+$recArgs += '/r:"' + (Join-Path $wpf 'WindowsBase.dll') + '"'
+$recArgs += '/r:"' + (Join-Path $fw  'System.Xaml.dll') + '"'
+$recArgs += '/r:"' + (Join-Path $fw  'System.dll') + '"'
+$recArgs += '/r:"' + (Join-Path $fw  'System.Core.dll') + '"'
+$recArgs += $recSrcs
+Write-Host 'compiling MMRecorder...' -ForegroundColor DarkGray
+& $csc $recArgs | ForEach-Object { Write-Host $_ }
+if ($LASTEXITCODE -ne 0) {
+  Write-Host 'MMRecorder BUILD FAILED' -ForegroundColor Red
+  exit 1
+}
+
 # ---- 运行时所需文件 ----
 Copy-Item (Join-Path $lib 'WebView2Loader.dll')              (Join-Path $bin 'WebView2Loader.dll') -Force
 Copy-Item (Join-Path $lib 'Microsoft.Web.WebView2.Core.dll') (Join-Path $bin 'Microsoft.Web.WebView2.Core.dll') -Force
 Copy-Item (Join-Path $lib 'Microsoft.Web.WebView2.Wpf.dll')  (Join-Path $bin 'Microsoft.Web.WebView2.Wpf.dll') -Force
 Copy-Item (Join-Path $here 'assets\icon\app.ico')            (Join-Path $bin 'app.ico') -Force
+Copy-Item (Join-Path $here 'assets\icon\recorder.ico')       (Join-Path $bin 'recorder.ico') -Force
 Copy-Item (Join-Path $here 'ocr.ps1')                        (Join-Path $bin 'ocr.ps1') -Force
 
 # WinDivert（抓包驱动）：dll 与 sys 必须放在同一目录

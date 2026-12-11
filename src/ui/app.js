@@ -1017,9 +1017,3 @@ function initAsk() {
 }
 initAsk();
 
-/* 自定义脚本录制：打开录制小窗，F9 开始 / F10 停止 / F11 保存 */
-(function initRecorder() {
-  const btn = $('btn-record');
-  if (!btn) return;
-  btn.addEventListener('click', function () { post('record:new'); });
-})();

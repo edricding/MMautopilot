@@ -87,135 +87,6 @@ namespace HermesLite
             return saved;
         }
 
-        /// <summary>
-        /// 把录制的鼠标键盘事件编译成 .mmap 步骤并写入 scripts 目录。
-        /// 返回生成的步数。
-        /// </summary>
-        public static int SaveRecording(List<RecEvent> events, string nameHint)
-        {
-            if (events == null || events.Count == 0) return 0;
-
-            var steps = new List<object>();
-            int lastT = 0;
-            int i = 0;
-
-            while (i < events.Count)
-            {
-                RecEvent e = events[i];
-
-                // 滚轮
-                if (e.Kind == "wheel")
-                {
-                    int delta = e.Data;
-                    int times = 1;
-                    int j = i + 1;
-                    while (j < events.Count && events[j].Kind == "wheel" && Math.Sign(events[j].Data) == Math.Sign(delta))
-                    { times++; delta += events[j].Data; j++; }
-                    if (delta == 0) delta = e.Data;
-                    AddWait(steps, e.T - lastT);
-                    var st = new Dictionary<string, object>();
-                    st["op"] = "scroll";
-                    st["x"] = e.X; st["y"] = e.Y;
-                    st["delta"] = Math.Sign(e.Data) * 120;
-                    st["times"] = times;
-                    steps.Add(st);
-                    lastT = events[j - 1].T;
-                    i = j;
-                    continue;
-                }
-
-                // 按键
-                if (e.Kind == "keydown")
-                {
-                    AddWait(steps, e.T - lastT);
-                    var st = new Dictionary<string, object>();
-                    st["op"] = "key";
-                    st["key"] = e.Key;
-                    steps.Add(st);
-                    lastT = e.T;
-                    i++;
-                    continue;
-                }
-
-                // 按下 → 抬起：区分点击 / 拖拽
-                if (e.Kind == "down")
-                {
-                    int x0 = e.X, y0 = e.Y;
-                    int button = e.Data;
-                    int t0 = e.T;
-                    int j = i + 1;
-                    int lastX = x0, lastY = y0;
-                    while (j < events.Count && events[j].Kind != "up")
-                    {
-                        if (events[j].Kind == "move") { lastX = events[j].X; lastY = events[j].Y; }
-                        j++;
-                    }
-                    int t1 = j < events.Count ? events[j].T : t0;
-                    AddWait(steps, t0 - lastT);
-
-                    int dx = lastX - x0, dy = lastY - y0;
-                    if (Math.Abs(dx) > 12 || Math.Abs(dy) > 12)
-                    {
-                        var st = new Dictionary<string, object>();
-                        st["op"] = "swipe";
-                        st["x1"] = x0; st["y1"] = y0;
-                        st["x2"] = lastX; st["y2"] = lastY;
-                        st["ms"] = Math.Max(120, t1 - t0);
-                        steps.Add(st);
-                    }
-                    else
-                    {
-                        var st = new Dictionary<string, object>();
-                        st["op"] = "tap";
-                        st["x"] = x0; st["y"] = y0;
-                        if (button == 2) st["right"] = true;
-                        steps.Add(st);
-                    }
-                    lastT = t1;
-                    i = j + 1;
-                    continue;
-                }
-
-                i++;
-            }
-
-            string ts = DateTime.Now.ToString("MMdd-HHmmss");
-            string id = "user-" + DateTime.Now.ToString("yyyyMMddHHmmss");
-            var root = new Dictionary<string, object>();
-            root["format"] = "mmap";
-            root["version"] = 1;
-            root["id"] = id;
-            root["name"] = "自定义脚本 · " + DateTime.Now.ToString("MM-dd HH:mm");
-            root["type"] = "自定义";
-            root["author"] = "录制";
-            root["description"] = "由鼠标键盘录制生成，共 " + steps.Count + " 步。";
-            root["estMinutes"] = 5;
-            var loop = new Dictionary<string, object>();
-            loop["times"] = 1;
-            loop["intervalSec"] = 5;
-            loop["onError"] = "retry";
-            loop["retry"] = 1;
-            root["loop"] = loop;
-            root["steps"] = steps;
-
-            string dir = Path.Combine(MainWindow.AppDir, "scripts");
-            Directory.CreateDirectory(dir);
-            string file = Path.Combine(dir, id + ".mmap");
-            var ser = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
-            File.WriteAllText(file, ser.Serialize(root), new UTF8Encoding(false));
-            return steps.Count;
-        }
-
-        private static void AddWait(List<object> steps, int ms)
-        {
-            if (ms < 30) return;
-            if (ms > 3000) ms = 3000;
-            var w = new Dictionary<string, object>();
-            w["op"] = "wait";
-            w["ms"] = ms;
-            steps.Add(w);
-        }
-
         public static void L(string m)
         {
             try
@@ -655,7 +526,6 @@ namespace HermesLite
                     case "stop": StopScript(); break;
                     case "askok": { int ix = 0; int.TryParse(arg, out ix); _runner.AnswerAsk(ix); break; }
                     case "askcancel": _runner.CancelAsk(); break;
-                    case "record": StartRecording(arg); break;
                     case "status": PushStatus(); break;
                     case "import": ImportScripts(); break;
                     case "folder": ScriptStore.OpenFolder(); Log("已打开脚本库文件夹"); break;
@@ -1510,19 +1380,6 @@ namespace HermesLite
         }
 
         /// <summary>打开坐标采集器（置顶小窗 + 全局热键）。</summary>
-        /// <summary>打开鼠标键盘录制器（F9 开始 / F10 停止 / F11 保存）。</summary>
-        private void StartRecording(string id)
-        {
-            try
-            {
-                if (_bound == null) { Log("请先绑定游戏窗口再录制"); return; }
-                var w = new RecorderWindow(_bound.Handle, string.IsNullOrEmpty(id) ? "user" : id, "录制");
-                w.Show();
-                Log("已打开自定义脚本录制器：F9 开始 · F10 停止 · F11 保存");
-            }
-            catch (Exception ex) { Log("打开录制器失败：" + ex.Message); }
-        }
-
         private void StartCalibration(string id)
         {
             try
@@ -1664,7 +1521,6 @@ namespace HermesLite
             {
                 switch (c)
                 {
-                    case "record": StartRecording(arg); break;
                     case "start": StartEngine(arg); break;
                     case "stop": StopScript(); break;
                     case "pause": PauseScript(); break;
