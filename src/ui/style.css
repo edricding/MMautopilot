@@ -376,3 +376,210 @@ input{font:inherit;border:0;background:none;outline:none;color:inherit}
 .run-card .progress-bar{height:100%;width:0;background:var(--violet);transition:width .3s ease}
 .run-card .run-meta{display:flex;justify-content:space-between;margin:6px 16px 12px;font-size:11px;color:var(--ink-3)}
 .run-card .row-actions{display:grid;grid-template-columns:1fr 1fr}
+
+/* ================= 吸附小窗（与大窗口同一设计系统） ================= */
+body.is-dock { background: var(--bg); }
+body.is-dock .app { display: none; }
+
+.dock {
+  position: fixed; inset: 0;
+  display: flex; flex-direction: column;
+  background: var(--card);
+  color: var(--ink);
+  border-left: 2px solid var(--violet);
+}
+.dock[hidden] { display: none; }
+
+/* 顶栏：可拖拽，右侧两个图标按钮 */
+.dock-bar {
+  display: flex; align-items: center; gap: 8px;
+  height: 44px; padding: 0 6px 0 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--card);
+  cursor: move; user-select: none; flex: none;
+}
+.dock-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--violet); flex: none;
+  box-shadow: 0 0 0 3px var(--violet-soft); }
+.dock-brand { flex: 1; font-size: 12px; letter-spacing: .02em; color: var(--ink-2); }
+.dock-brand b { color: var(--ink); font-weight: 700; }
+
+.dock-icon {
+  width: 34px; height: 34px; flex: none;
+  display: grid; place-items: center;
+  border: 1px solid transparent; border-radius: var(--r-ctl);
+  background: transparent; color: var(--ink-2); cursor: pointer;
+  transition: background .16s ease, color .16s ease, border-color .16s ease, transform .1s ease;
+}
+.dock-icon svg { width: 15px; height: 15px; fill: none; stroke: currentColor;
+  stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.dock-icon:hover { background: var(--violet-soft); color: var(--violet); border-color: var(--violet-line); }
+.dock-icon:active { transform: scale(.94); }
+.dock-icon:focus-visible { outline: 2px solid var(--violet); outline-offset: 1px; }
+.dock-icon-close:hover { background: var(--red-soft); color: var(--red); border-color: #F3C9CE; }
+
+/* 主体：一条垂直流，块之间 10px，块内 12px */
+.dock-main {
+  flex: 1; min-height: 0;
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 12px 12px 14px;
+  overflow: hidden;
+}
+
+.dock-block { border: 1px solid var(--line); border-radius: var(--r-card); padding: 12px; background: var(--card); }
+.dock-h2 { margin: 0 0 8px; font-size: 11px; font-weight: 600; letter-spacing: .04em; color: var(--ink-3); text-transform: uppercase; }
+
+/* 状态块 */
+.dock-state-block { border-color: var(--violet-line); background: linear-gradient(180deg, #FCFAFF 0%, #FFFFFF 100%); }
+.dock-state-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dock-tag {
+  display: inline-flex; align-items: center; gap: 5px;
+  height: 22px; padding: 0 9px; border-radius: var(--r-pill);
+  font-size: 11px; font-weight: 600;
+  background: var(--violet-soft); color: var(--violet-deep);
+}
+.dock-tag::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.dock-tag.is-run { background: var(--green-soft); color: var(--green); }
+.dock-tag.is-pause { background: var(--amber-soft); color: var(--amber); }
+.dock-tag.is-err { background: var(--red-soft); color: var(--red); }
+.dock-elapsed { font-size: 11px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+
+.dock-task { margin: 8px 0 10px; font-size: 13px; font-weight: 600; line-height: 1.35; color: var(--ink);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+.dock-track { height: 5px; border-radius: 3px; background: var(--violet-soft); overflow: hidden; }
+.dock-fill { display: block; height: 100%; width: 0; border-radius: 3px;
+  background: var(--violet); transition: width .4s cubic-bezier(.22,1,.36,1); }
+.dock-pct { margin-top: 6px; font-size: 10px; color: var(--ink-3); font-variant-numeric: tabular-nums; text-align: right; }
+
+/* 脚本列表：单层列表，当前项用左侧竖条 + 淡紫底，不套卡片 */
+.dock-pick { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.dock-scripts { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; min-height: 40px; }
+.dock-scripts li { position: relative; padding: 8px 10px 8px 14px; border-radius: var(--r-ctl);
+  cursor: pointer; transition: background .16s ease, color .16s ease; }
+.dock-scripts li + li { margin-top: 2px; }
+.dock-scripts li::before { content: ''; position: absolute; left: 4px; top: 50%; translate: 0 -50%;
+  width: 2px; height: 0; border-radius: 2px; background: var(--violet); transition: height .18s ease; }
+.dock-scripts li:hover { background: var(--line-soft); }
+.dock-scripts li.is-on { background: var(--violet-soft); }
+.dock-scripts li.is-on::before { height: 18px; }
+.dock-scripts li:focus-visible { outline: 2px solid var(--violet); outline-offset: -2px; }
+.dock-scripts b { display: block; font-size: 12px; font-weight: 600; color: var(--ink); line-height: 1.3; }
+.dock-scripts small { display: block; margin-top: 2px; font-size: 10px; color: var(--ink-3); }
+
+/* 参数：两行标签 + 步进器 */
+.dock-config { display: grid; gap: 10px; }
+.dock-field { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.dock-field label { font-size: 11px; color: var(--ink-2); }
+.dock-step { display: flex; align-items: center; gap: 2px; border: 1px solid var(--line); border-radius: var(--r-ctl); overflow: hidden; }
+.dock-step button {
+  width: 32px; height: 32px; border: 0; background: var(--card); color: var(--violet);
+  font-size: 15px; line-height: 1; cursor: pointer;
+  transition: background .16s ease, transform .1s ease;
+}
+.dock-step button:hover { background: var(--violet-soft); }
+.dock-step button:active { transform: scale(.92); }
+.dock-step button:focus-visible { outline: 2px solid var(--violet); outline-offset: -2px; }
+.dock-step input {
+  width: 40px; height: 32px; border: 0; border-inline: 1px solid var(--line);
+  text-align: center; font-size: 12px; font-weight: 700; color: var(--ink);
+  background: var(--card); font-variant-numeric: tabular-nums;
+}
+
+/* 主操作：一个主按钮 + 一个次按钮，文字是动词短语 */
+.dock-actions { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.dock-btn-primary, .dock-btn-ghost {
+  height: 44px; border-radius: var(--r-ctl); font-size: 13px; font-weight: 600;
+  cursor: pointer; transition: background .16s ease, color .16s ease, box-shadow .16s ease, transform .1s ease;
+}
+.dock-btn-primary { border: 0; background: var(--violet); color: #fff; box-shadow: 0 8px 18px -10px rgba(109,59,245,.7); }
+.dock-btn-primary:hover:not(:disabled) { background: var(--violet-deep); }
+.dock-btn-primary:active:not(:disabled) { transform: translateY(1px); }
+.dock-btn-ghost { padding: 0 16px; border: 1px solid var(--line); background: var(--card); color: var(--ink-2); }
+.dock-btn-ghost:hover:not(:disabled) { border-color: var(--violet-line); color: var(--violet); background: var(--violet-soft); }
+.dock-btn-primary:disabled, .dock-btn-ghost:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
+.dock-btn-primary:focus-visible, .dock-btn-ghost:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+
+/* 日志 */
+.dock-log-block { flex: none; }
+.dock-log { height: 56px; overflow-y: auto; font-size: 10px; line-height: 1.6; color: var(--ink-3); }
+.dock-log div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dock-log div:first-child { color: var(--ink-2); }
+
+@media (prefers-reduced-motion: reduce) {
+  .dock *, .dock *::before { transition: none !important; animation: none !important; }
+}
+
+.btn-dock { display: inline-flex; align-items: center; gap: 6px; }
+.btn-dock svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+/* ---- 小窗打磨 ---- */
+body.is-dock {
+  background:
+    radial-gradient(420px 260px at 50% -10%, rgba(109,59,245,.10), transparent 62%),
+    radial-gradient(rgba(109,59,245,.05) 1px, transparent 1px) 0 0/20px 20px,
+    var(--bg);
+}
+.dock { border-left: 0; box-shadow: inset 2px 0 0 var(--violet); }
+.dock-bar { height: 44px; flex: none; }
+
+/* 顶栏：logo + 单行品牌 */
+.dock-logo { width: 18px; height: 18px; flex: none; border-radius: 5px; }
+ .dock-brand {
+  display: block; flex: 1 1 auto; min-width: 0;
+  font-size: 12px; font-weight: 600; color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.dock-sub { margin-left: 6px; font-size: 9px; font-weight: 500; letter-spacing: .08em; color: var(--ink-3); }
+.dock-brand b { font-weight: 500; color: var(--ink-3); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; }
+
+/* 状态块：更紧凑，底部百分比 + 就绪徽标同行 */
+.dock-state-block { padding: 12px 12px 10px; box-shadow: 0 10px 24px -18px rgba(85,39,214,.55); }
+.dock-task { margin: 7px 0 9px; }
+.dock-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 7px; }
+.dock-pct { margin: 0; font-size: 10px; }
+.dock-ready {
+  font-size: 10px; font-weight: 600; color: var(--ink-3);
+  padding: 2px 7px; border-radius: var(--r-pill); background: var(--line-soft);
+}
+.dock-ready.is-on { color: var(--green); background: var(--green-soft); }
+
+/* 脚本项：名称 + 右侧时长，meta 行第二行 */
+.dock-scripts li { padding: 9px 10px 9px 14px; }
+.dock-scripts li.on-hover:hover { background: var(--line-soft); }
+.dock-scripts .row1 { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.dock-scripts .row1 b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dock-scripts .dur { flex: none; font-size: 10px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.dock-scripts li.is-on .dur { color: var(--violet-deep); }
+
+/* 参数块：与状态块同宽内边距 */
+.dock-config { padding: 12px; }
+.dock-step { border-color: var(--line); }
+.dock-step input { color: var(--ink); }
+
+/* 主按钮占满，停止按钮收窄；运行时主按钮换成「停止」位置感更强 */
+.dock-actions { grid-template-columns: 1fr 84px; }
+
+/* 日志：淡底，不抢视线 */
+.dock-log-block { padding: 10px 12px; background: var(--card); }
+.dock-log div { padding: 1px 0; }
+
+/* --- brand fix --- */
+.dock-bar { display: flex !important; align-items: center !important; gap: 8px !important; }
+.dock-brand {
+  display: inline-block !important; flex: 1 1 auto !important;
+  min-width: 0 !important; width: auto !important;
+  font-size: 12px !important; font-weight: 600 !important;
+  color: #1E1733 !important; visibility: visible !important; opacity: 1 !important;
+  white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important;
+}
+.dock-brand .dock-sub { margin-left: 5px; font-size: 9px; font-weight: 500; letter-spacing: .08em; color: #9A92B0; }
+
+/* --- header final --- */
+.dock-brand { display: none !important; }
+/* spacer removed */
+.dock-bar { justify-content: flex-start !important; }
+#dock-expand { margin-left: auto !important; }
+
+.dock-logo { margin-right: auto; }
+.dock-bar { padding-left: 12px !important; padding-right: 8px !important; }
+
+#dock-expand{margin-left:auto;}

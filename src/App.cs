@@ -365,6 +365,10 @@ namespace HermesLite
         private WindowInfo _bound;
         private ScreenSig _baseline;
         private AutopilotEngine _engine;
+        private bool _docked;
+        private System.Windows.Threading.DispatcherTimer _dockTimer;
+        private System.Windows.Rect _dockPrevBounds;
+        private System.Windows.WindowState _dockPrevState;
         private ScriptRunner _runner;
         private ApiServer _api;
         private DispatcherTimer _previewTimer;
@@ -432,6 +436,8 @@ namespace HermesLite
                     case "scan": Scan(); break;
                     case "bind": BindIndex(arg); break;
                     case "auto": AutoBind(); break;
+                    case "dock": if (arg == "on") EnterDock(); else ExitDock(); break;
+                    case "quit": try { _win.Close(); } catch { } break;
                     case "pkt":
                         if (arg == "off") { PacketSniffer.Stop(); }
                         else
@@ -1129,6 +1135,151 @@ namespace HermesLite
             PushStatus();
         }
 
+        /// <summary>在主线程执行一段 JS（用于切换小窗/大窗视图）。</summary>
+        private void InjectJs(string script)
+        {
+            try
+            {
+                OnUi(delegate
+                {
+                    try { if (_core != null) _core.ExecuteScriptAsync("try{" + script + "}catch(e){}"); }
+                    catch { }
+                });
+            }
+            catch { }
+        }
+
+        // ---------------- 吸附小窗 ----------------
+        private const double DockWidth = 320;
+
+        private void EnterDock()
+        {
+            if (_docked) return;
+            if (_bound == null) { Log("请先绑定游戏窗口"); return; }
+
+            try
+            {
+                _dockPrevBounds = new System.Windows.Rect(_win.Left, _win.Top, _win.Width, _win.Height);
+                _dockPrevState = _win.WindowState;
+
+                W32.RECT gr;
+                if (!W32.GetWindowRect(_bound.Handle, out gr)) { Log("读取游戏窗口位置失败"); return; }
+
+                double gh = (gr.Bottom - gr.Top) / _dpiScale;
+                double gy = gr.Top / _dpiScale;
+                double gx = gr.Left / _dpiScale;
+                double gRight = gr.Right / _dpiScale;
+
+                var wa = SystemParameters.WorkArea;
+                double x = gx - DockWidth;
+                if (x < wa.Left) x = gRight;                  // 左边放不下就贴右边
+                x = Math.Max(wa.Left, Math.Min(x, wa.Right - DockWidth));
+
+                _win.MinWidth = DockWidth;      // 吸附态允许窄窗
+                _win.MinHeight = 420;
+                _win.WindowState = System.Windows.WindowState.Normal;
+                _win.Left = x;
+                _win.Top = Math.Max(wa.Top, gy);
+                _win.Width = DockWidth;
+                _win.Height = Math.Max(420, Math.Min(gh, wa.Height));
+                _win.Topmost = true;
+                _docked = true;
+
+                StartDockFollow();
+                InjectJs("setDockMode(true)");
+                Log("已吸附到游戏窗口左侧");
+                PushStatus();
+            }
+            catch (Exception ex) { Log("吸附失败：" + ex.Message); }
+        }
+
+        private void ExitDock()
+        {
+            if (!_docked) return;
+            StopDockFollow();
+            try
+            {
+                _win.Topmost = false;
+                _win.WindowState = _dockPrevState;
+                if (_dockPrevState == System.Windows.WindowState.Normal && _dockPrevBounds.Width > 600)
+                {
+                    _win.Left = _dockPrevBounds.Left;
+                    _win.Top = _dockPrevBounds.Top;
+                    _win.Width = _dockPrevBounds.Width;
+                    _win.Height = _dockPrevBounds.Height;
+                }
+            }
+            catch { }
+            _docked = false;
+            _win.MinWidth = 1040;               // 恢复大窗最小尺寸
+            _win.MinHeight = 720;
+            InjectJs("setDockMode(false)");
+            Log("已展开大窗口");
+            PushStatus();
+        }
+
+        private void StartDockFollow()
+        {
+            if (_dockTimer != null) return;
+            _dockTimer = new System.Windows.Threading.DispatcherTimer();
+            _dockTimer.Interval = TimeSpan.FromMilliseconds(250);
+            _dockTimer.Tick += delegate { FollowGameWindow(); };
+            _dockTimer.Start();
+        }
+
+        private void StopDockFollow()
+        {
+            if (_dockTimer == null) return;
+            try { _dockTimer.Stop(); } catch { }
+            _dockTimer = null;
+        }
+
+        /// <summary>游戏窗口移动 / 尺寸变化时，把吸附窗跟过去。</summary>
+        private void FollowGameWindow()
+        {
+            if (!_docked || _bound == null) return;
+            try
+            {
+                W32.RECT gr;
+                if (!W32.GetWindowRect(_bound.Handle, out gr)) return;
+
+                double gh = (gr.Bottom - gr.Top) / _dpiScale;
+                double gy = gr.Top / _dpiScale;
+                double gx = gr.Left / _dpiScale;
+                double gRight = gr.Right / _dpiScale;
+
+                var wa = SystemParameters.WorkArea;
+                double x = gx - DockWidth;
+                if (x < wa.Left) x = gRight;
+                x = Math.Max(wa.Left, Math.Min(x, wa.Right - DockWidth));
+
+                double top = Math.Max(wa.Top, gy);
+                double h = Math.Max(420, Math.Min(gh, wa.Height));
+
+                double eps = 1.5;
+                if (Math.Abs(_win.Left - x) > eps || Math.Abs(_win.Top - top) > eps ||
+                    Math.Abs(_win.Width - DockWidth) > eps || Math.Abs(_win.Height - h) > eps)
+                {
+                    _win.Left = x; _win.Top = top; _win.Width = DockWidth; _win.Height = h;
+                }
+            }
+            catch { }
+        }
+
+        private double _dpiScale
+        {
+            get
+            {
+                try
+                {
+                    var src = System.Windows.PresentationSource.FromVisual(_win);
+                    if (src != null && src.CompositionTarget != null) return src.CompositionTarget.TransformToDevice.M11;
+                }
+                catch { }
+                return 1.0;
+            }
+        }
+
         // ---------------- 挂机引擎 ----------------
         private void StartEngine(string id)
         {
@@ -1151,6 +1302,16 @@ namespace HermesLite
             if (!Path.IsPathRooted(file)) file = Path.Combine(ScriptStore.Dir, file);
             if (!File.Exists(file)) { Log("脚本文件不存在：" + file); return; }
 
+            // 支持 "id|loops|gapSec" 覆盖循环参数
+            int ovLoops = 0, ovGap = -1;
+            if (!string.IsNullOrEmpty(id) && id.IndexOf('|') >= 0)
+            {
+                string[] parts0 = id.Split('|');
+                id = parts0[0];
+                if (parts0.Length > 1) int.TryParse(parts0[1], out ovLoops);
+                if (parts0.Length > 2) int.TryParse(parts0[2], out ovGap);
+            }
+
             Dictionary<string, object> script = null;
             try
             {
@@ -1160,6 +1321,22 @@ namespace HermesLite
             }
             catch (Exception ex) { Log("脚本解析失败：" + ex.Message); return; }
             if (script == null) { Log("脚本内容为空"); return; }
+
+            // 应用界面上的循环参数覆盖
+            try
+            {
+                if (ovLoops > 0 || ovGap >= 0)
+                {
+                    object lc;
+                    Dictionary<string, object> loopCfg;
+                    if (script.TryGetValue("loop", out lc) && lc is Dictionary<string, object>)
+                        loopCfg = (Dictionary<string, object>)lc;
+                    else { loopCfg = new Dictionary<string, object>(); script["loop"] = loopCfg; }
+                    if (ovLoops > 0) loopCfg["times"] = ovLoops;
+                    if (ovGap >= 0) loopCfg["intervalSec"] = ovGap;
+                }
+            }
+            catch { }
 
             if (_runner.Start(script, _bound.Handle, _bound.Width, _bound.Height))
                 Log("启动脚本：" + _runner.ScriptName + "（" + Path.GetFileName(file) + "）");
@@ -1213,7 +1390,9 @@ namespace HermesLite
                     case "scan": Scan(); break;
                     case "bind": AutoBind(); break;
                     case "detect": CheckLogin(); break;
-                    case "verify": RunHeavy("校验", delegate { FullVerify(); }); break;                    case "pkt":
+                    case "verify": RunHeavy("校验", delegate { FullVerify(); }); break;                    case "dock": if (arg == "on") EnterDock(); else ExitDock(); break;
+                    case "quit": try { _win.Close(); } catch { } break;
+                    case "pkt":
                         if (arg == "off") { PacketSniffer.Stop(); }
                         else
                         {
@@ -1330,6 +1509,7 @@ namespace HermesLite
               .Append("}");
             sb.Append(",\"verifyState\":\"").Append(Esc(_verifyState)).Append("\"");
             sb.Append(",\"verifyMsg\":\"").Append(Esc(_verifyMsg)).Append("\"");
+            sb.Append(",\"dock\":").Append(_docked ? "true" : "false");
             sb.Append(",\"pkt\":{\"running\":").Append(PacketSniffer.Running ? "true" : "false")
               .Append(",\"packets\":").Append(PacketSniffer.PacketsSeen)
               .Append(",\"frames\":").Append(PacketSniffer.FramesSeen).Append("}");

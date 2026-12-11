@@ -9,6 +9,71 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+
+<div class="dock" id="dock" hidden>
+  <header class="dock-bar" id="dock-bar">
+    <img class="dock-logo" src="logo.png" alt="">
+    <span class="dock-brand">玛奇M<span class="dock-sub">AUTOPILOT</span></span>
+
+    <button class="dock-icon" id="dock-expand" type="button" aria-label="展开大窗口" title="展开大窗口">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 3.5H3.5v3M9.5 12.5h3v-3M3.5 3.5l4 4M12.5 12.5l-4-4"/></svg>
+    </button>
+    <button class="dock-icon dock-icon-close" id="dock-close" type="button" aria-label="关闭程序" title="关闭程序">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg>
+    </button>
+  </header>
+
+  <div class="dock-main">
+    <section class="dock-block dock-state-block">
+      <div class="dock-state-row">
+        <span class="dock-tag" id="dock-state">空闲</span>
+        <span class="dock-elapsed" id="dock-rounds">0 轮</span>
+      </div>
+      <p class="dock-task" id="dock-task">选择一个脚本后开始挂机</p>
+      <div class="dock-track" role="progressbar" aria-label="当前进度" aria-valuemin="0" aria-valuemax="100">
+        <span class="dock-fill" id="dock-bar"></span>
+      </div>
+      <div class="dock-foot">
+        <span class="dock-pct" id="dock-pct">0%</span>
+        <span class="dock-ready" id="dock-ready">未就绪</span>
+      </div>
+    </section>
+
+    <section class="dock-block dock-pick">
+      <h2 class="dock-h2">脚本</h2>
+      <ul class="dock-scripts" id="dock-scripts" role="listbox" aria-label="选择脚本"></ul>
+    </section>
+
+    <section class="dock-block dock-config">
+      <div class="dock-field">
+        <label for="dock-loops">循环次数</label>
+        <div class="dock-step">
+          <button type="button" data-dstep="-1" aria-label="减少循环次数">−</button>
+          <input id="dock-loops" type="text" inputmode="numeric" value="3" readonly>
+          <button type="button" data-dstep="1" aria-label="增加循环次数">+</button>
+        </div>
+      </div>
+      <div class="dock-field">
+        <label for="dock-gap">每轮间隔</label>
+        <div class="dock-step">
+          <button type="button" data-gstep="-1" aria-label="减少间隔">−</button>
+          <input id="dock-gap" type="text" inputmode="numeric" value="30" readonly>
+          <button type="button" data-gstep="1" aria-label="增加间隔">+</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="dock-actions">
+      <button class="dock-btn-primary" id="dock-run" type="button" disabled>开始挂机</button>
+      <button class="dock-btn-ghost" id="dock-stop" type="button" disabled>停止</button>
+    </div>
+
+    <section class="dock-block dock-log-block">
+      <h2 class="dock-h2">运行日志</h2>
+      <div class="dock-log" id="dock-log"></div>
+    </section>
+  </div>
+</div>
 <div class="app">
 
   <header class="titlebar" id="titlebar">
@@ -163,7 +228,13 @@
             <h1>脚本库</h1>
             <p>选择要挂机的脚本，设置循环次数与轮流策略后开始执行。</p>
           </div>
-          <div class="head-pills"><span class="count" id="script-count-head">scripts 文件夹</span></div>
+          <div class="head-pills">
+            <span class="count" id="script-count-head">scripts 文件夹</span>
+            <button class="btn btn-soft btn-dock" id="btn-dock" title="吸附到游戏窗口左侧">
+              <svg viewBox="0 0 16 16" class="btn-ico"><rect x="1.5" y="2.5" width="5" height="11" rx="1"/><rect x="8.5" y="2.5" width="6" height="11" rx="1"/></svg>
+              吸附
+            </button>
+          </div>
         </div>
 
         <div class="split">
