@@ -366,6 +366,7 @@ function renderScripts() {
   function scriptRow(s, depth) {
     const on = selectedScripts.includes(s.id);
     const li = document.createElement('li');
+    li.className = 'tree-leaf';
     const btn = document.createElement('div');
     btn.className = 'script-item tree-leaf' + (on ? ' is-on' : '');
     btn.style.setProperty('--depth', depth);

@@ -1204,3 +1204,39 @@ body.is-dock .dock-actions { grid-template-columns: 1fr !important; }
 .dock-scripts li.tree-leaf { padding-left: calc(14px + var(--depth, 0) * 12px); }
 
 .script-empty { padding: 16px; text-align: center; font-size: 11px; color: var(--ink-3); }
+/* --- tree align v2 --- */
+/* 列表左右内边距与搜索框一致（16px），行背景/卡片左右边缘严格对齐 */
+.scripts-card .script-list {
+  padding: 4px 16px 10px !important;
+  gap: 0 !important;
+}
+.script-list > li, .tree-children > li {
+  list-style: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+/* 文件夹行：铺满容器宽度，内容左右 12px（与脚本卡内边距一致） */
+.scr-list .tree-folder,
+.scripts-card .tree-folder {
+  width: 100% !important;
+  box-sizing: border-box !important;
+  padding: 0 12px !important;
+  margin: 0 !important;
+  height: 36px;
+}
+.tree-children .tree-folder { padding-left: 26px !important; }
+
+/* 脚本卡：外框与容器等宽；子级只把内容往右缩，卡片左边仍对齐红线 */
+.scripts-card .tree-children .script-item { padding-left: 26px !important; }
+.scripts-card .script-item { box-sizing: border-box; }
+
+/* 卡片之间 6px 间隔（首项不加） */
+.script-list > li.tree-leaf { margin-top: 6px !important; }
+.tree-children > li.tree-leaf { margin-top: 6px !important; }
+.script-list > li:first-child,
+.tree-children > li:first-child { margin-top: 0 !important; }
+.tree-children { margin: 6px 0 2px !important; padding: 0 !important; }
+
+/* 文件夹行的 hover 背景圆角与卡片一致 */
+.scripts-card .tree-folder { border-radius: 10px; }
