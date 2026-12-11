@@ -285,6 +285,7 @@ function onStatus(d) {
   el.scanHint.textContent = S.scanning ? '正在枚举桌面窗口…' : '列出桌面上的游戏与模拟器窗口';
   if (S.selected >= S.windows.length) S.selected = -1;
   renderList(); renderTarget(); renderAccount(); renderHead(); renderStatusbar(); renderApi(); renderEngine();
+  try { renderConsole(); renderDockLog(); } catch (e) {}
   if (typeof setDockMode === 'function') setDockMode(S.dock);
   try { document.title = 'MM-' + (S.dock ? 'DOCK' : 'APP') + '-' + DOCK.on; } catch(e) { document.title = 'MM-ERR-' + e.message; }
   if (typeof renderDock === 'function') renderDock();
@@ -686,10 +687,7 @@ function renderDock() {
     b.classList.toggle('is-on', b.dataset.v === DOCK.order);
   });
 
-  const log = $('dock-log');
-  if (log) {
-    log.innerHTML = (S.events || []).slice(0, 6).map(function (x) { return '<div>' + esc(x) + '</div>'; }).join('');
-  }
+  renderDockLog();
   renderDockScripts();
 }
 
@@ -731,4 +729,103 @@ function renderDock() {
   document.querySelectorAll('#dock-order button').forEach(function (b) {
     b.addEventListener('click', function () { DOCK.order = b.dataset.v; renderDock(); });
   });
+})();
+
+/* ================= 日志与可拖拉分隔条 ================= */
+function parseEvent(ev) {
+  const m = /^(\d{2}:\d{2}:\d{2})\s+(.*)$/.exec(ev || '');
+  return m ? { t: m[1], m: m[2] } : { t: '', m: ev || '' };
+}
+function eventClass(msg) {
+  if (/失败|错误|异常|不可用/.test(msg)) return 'is-err';
+  if (/校验通过|已完成|成功/.test(msg)) return 'is-ok';
+  return '';
+}
+
+function renderConsole() {
+  const body = $('console-body');
+  if (!body) return;
+  const evs = S.events || [];
+  body.innerHTML = evs.map(function (ev, i) {
+    const p = parseEvent(ev);
+    return '<div class="ln ' + eventClass(p.m) + (i === 0 ? ' is-new' : '') + '">' +
+      '<time>' + esc(p.t) + '</time><span>' + esc(p.m) + '</span></div>';
+  }).join('');
+  const meta = $('console-meta');
+  if (meta) meta.textContent = evs.length + ' 条';
+}
+
+function renderDockLog() {
+  const box = $('dock-log');
+  if (!box) return;
+  box.innerHTML = (S.events || []).map(function (ev) {
+    const p = parseEvent(ev);
+    return '<div><span class="t">' + esc(p.t) + '</span>' + esc(p.m) + '</div>';
+  }).join('');
+  const meta = $('dock-log-meta');
+  if (meta) meta.textContent = (S.events || []).length + ' 条';
+}
+
+/** 通用竖向拖拽：dragEl 拖动 -> 调整 target 的高度变量 */
+function makeSplitter(dragEl, opts) {
+  if (!dragEl) return;
+  let startY = 0, startH = 0;
+  const onMove = function (e) {
+    const dy = (e.touches ? e.touches[0].clientY : e.clientY) - startY;
+    let h = opts.invert ? startH - dy : startH + dy;
+    h = Math.max(opts.min, Math.min(opts.max(), h));
+    opts.apply(h);
+  };
+  const onUp = function () {
+    document.removeEventListener('mousemove', onMove);
+    document.removeEventListener('mouseup', onUp);
+    document.body.style.userSelect = '';
+    opts.done && opts.done();
+  };
+  dragEl.addEventListener('mousedown', function (e) {
+    e.preventDefault();
+    startY = e.clientY;
+    startH = opts.read();
+    document.body.style.userSelect = 'none';
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+  });
+}
+
+(function initSplitters() {
+  // 大窗口控制台
+  const con = $('console');
+  if (con) {
+    const saved = parseInt(localStorage.getItem('consoleH') || '0', 10);
+    if (saved > 0) con.style.setProperty('--console-h', saved + 'px');
+    makeSplitter($('console-grip'), {
+      invert: true,
+      read: function () { return con.getBoundingClientRect().height; },
+      min: 44,
+      max: function () { return Math.round(window.innerHeight * 0.55); },
+      apply: function (h) { con.style.setProperty('--console-h', h + 'px'); },
+      done: function () { localStorage.setItem('consoleH', String(Math.round(con.getBoundingClientRect().height))); }
+    });
+    const tgl = $('console-toggle');
+    if (tgl) tgl.addEventListener('click', function () {
+      const collapsed = con.classList.toggle('is-collapsed');
+      tgl.textContent = collapsed ? '展开' : '收起';
+      tgl.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    });
+  }
+
+  // 小窗日志块
+  const blk = $('dock-log-block');
+  if (blk) {
+    const saved = parseInt(localStorage.getItem('dockLogH') || '0', 10);
+    if (saved > 0) blk.style.setProperty('--dock-log-h', saved + 'px');
+    makeSplitter($('dock-grip'), {
+      invert: true,
+      read: function () { return blk.getBoundingClientRect().height; },
+      min: 140,
+      max: function () { return Math.round(window.innerHeight * 0.7); },
+      apply: function (h) { blk.style.setProperty('--dock-log-h', h + 'px'); },
+      done: function () { localStorage.setItem('dockLogH', String(Math.round(blk.getBoundingClientRect().height))); }
+    });
+  }
 })();

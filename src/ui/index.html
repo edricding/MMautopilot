@@ -81,8 +81,13 @@
       <button class="dock-btn-ghost" id="dock-stop" type="button" disabled>停止</button>
     </div>
 
-    <section class="dock-block dock-log-block">
-      <h2 class="dock-h2">运行日志</h2>
+    <section class="dock-block dock-log-block" id="dock-log-block">
+      <div class="dock-grip" id="dock-grip" role="separator" aria-orientation="horizontal"
+           aria-label="拖拉调整日志高度" tabindex="0"></div>
+      <div class="dock-log-head">
+        <h2 class="dock-h2">运行日志</h2>
+        <span class="dock-log-meta" id="dock-log-meta">0 条</span>
+      </div>
       <div class="dock-log" id="dock-log"></div>
     </section>
   </div>
@@ -419,7 +424,19 @@
       </section>
 
       <!-- ================= 状态栏 ================= -->
-      <footer class="statusbar">
+        <section class="console" id="console" aria-label="运行日志">
+    <div class="console-grip" id="console-grip" role="separator" aria-orientation="horizontal"
+         aria-label="拖拉调整日志高度" tabindex="0"></div>
+    <header class="console-head">
+      <span class="console-live" aria-hidden="true"></span>
+      <h2 class="console-title">运行日志</h2>
+      <span class="console-meta" id="console-meta">0 条</span>
+      <button class="console-btn" id="console-toggle" type="button" aria-expanded="true">收起</button>
+    </header>
+    <div class="console-body" id="console-body" role="log" aria-live="polite"></div>
+  </section>
+
+<footer class="statusbar">
         <div class="sb-group">
           <span class="sb-item" data-tip="本地 HTTP 服务（供 Cardputer 调用）"><i class="live-dot"></i><span id="sb-service">本地服务 就绪</span></span>
           <span class="sb-item" data-tip="当前扫描到的可见窗口数">

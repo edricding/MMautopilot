@@ -1503,7 +1503,7 @@ namespace HermesLite
               .Append("\",\"port\":").Append(_api != null ? _api.Port : 0)
               .Append(",\"token\":\"").Append(_api != null ? Esc(_api.Token) : "").Append("\"}");
             sb.Append(",\"events\":[");
-            for (int i = 0; i < _events.Count && i < 6; i++)
+            for (int i = 0; i < _events.Count && i < 40; i++)
             {
                 if (i > 0) sb.Append(",");
                 sb.Append("\"").Append(Esc(_events[i])).Append("\"");
@@ -1587,7 +1587,7 @@ namespace HermesLite
             }
             _lastLog = msg;
             _events.Insert(0, DateTime.Now.ToString("HH:mm:ss") + "  " + msg);
-            while (_events.Count > 6) _events.RemoveAt(_events.Count - 1);
+            while (_events.Count > 80) _events.RemoveAt(_events.Count - 1);
             PushStatus();
         }
 
