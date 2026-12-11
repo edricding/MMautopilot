@@ -1094,3 +1094,7 @@ body.is-dock .dock-grip:hover::after,
 body.is-dock .dock-grip:focus-visible::after { width: 64px; }
 /* 标题紧贴分隔线下方 */
 body.is-dock .dock-log-head { margin: 6px 0 6px !important; }
+/* --- win dock btn --- */
+.win-dock svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.2;
+  stroke-linecap: round; stroke-linejoin: round; }
+.win-dock:hover { color: var(--violet) !important; }

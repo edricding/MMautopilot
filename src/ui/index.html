@@ -102,6 +102,9 @@
     </div>
     <div class="drag-zone"></div>
     <div class="win-actions">
+      <button class="win-btn win-dock" data-cmd="dock:on" aria-label="收起为小窗" title="收起为小窗">
+        <svg viewBox="0 0 12 12" aria-hidden="true"><rect x="1.6" y="2.2" width="8.8" height="7.6" rx="1.2"/><path d="M7.4 2.2v7.6"/><path d="M3.4 6h2.1M4.6 4.9L5.8 6l-1.2 1.1"/></svg>
+      </button>
       <button class="win-btn" data-cmd="min" aria-label="最小化"><svg viewBox="0 0 12 12"><path d="M2 6h8"/></svg></button>
       <button class="win-btn" data-cmd="max" aria-label="最大化"><svg viewBox="0 0 12 12"><rect x="2.4" y="2.4" width="7.2" height="7.2" rx="1.4"/></svg></button>
       <button class="win-btn win-close" data-cmd="close" aria-label="关闭"><svg viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6"/></svg></button>
@@ -244,9 +247,6 @@
             <p>选择要挂机的脚本，设置循环次数与轮流策略后开始执行。</p>
           </div>
           <div class="head-pills">
-            <button class="btn btn-soft btn-dock" id="btn-dock" title="吸附到游戏窗口左侧" aria-label="吸附到游戏窗口左侧">
-              <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.8" y="3" width="12.4" height="10" rx="1.6"/><path d="M9.4 3v10"/><path d="M4.2 8h3.2M6.2 6.2L8 8l-1.8 1.8"/></svg>
-            </button>
           </div>
         </div>
 
