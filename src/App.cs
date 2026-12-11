@@ -76,10 +76,6 @@ namespace HermesLite
     public class MainWindow : Window
     {
         private WebView2 _web;
-        private System.Windows.Controls.Border _splash;
-        private System.Windows.Controls.TextBlock _splashText;
-        private System.Windows.Threading.DispatcherTimer _splashTimer;
-        private bool _splashDone;
         private Bridge _bridge;
         private GlowWindow _glow;
 
@@ -115,95 +111,10 @@ namespace HermesLite
             WindowChrome.SetWindowChrome(this, chrome);
 
             _web = new WebView2();
-
-            // ---- 启动遮罩：窗口一出来就能看到 LOADING（不等 WebView 初始化）----
-            var root = new System.Windows.Controls.Grid();
-            root.Children.Add(_web);
-
-            _splash = new System.Windows.Controls.Border();
-            _splash.Background = new SolidColorBrush(Color.FromRgb(0xF7, 0xF5, 0xFC));
-            var sp = new System.Windows.Controls.StackPanel();
-            sp.HorizontalAlignment = HorizontalAlignment.Center;
-            sp.VerticalAlignment = VerticalAlignment.Center;
-
-            _splashText = new System.Windows.Controls.TextBlock();
-            _splashText.Text = "";
-            _splashText.FontFamily = new FontFamily("Consolas");
-            _splashText.FontSize = 24;
-            _splashText.FontWeight = System.Windows.FontWeights.SemiBold;
-            _splashText.Foreground = new SolidColorBrush(Color.FromRgb(0x6D, 0x3B, 0xF5));
-            _splashText.HorizontalAlignment = HorizontalAlignment.Center;
-            _splashText.TextAlignment = TextAlignment.Center;
-
-            var sub = new System.Windows.Controls.TextBlock();
-            sub.Text = "正在载入界面";
-            sub.FontSize = 11;
-            sub.Margin = new Thickness(0, 12, 0, 0);
-            sub.Foreground = new SolidColorBrush(Color.FromRgb(0x9A, 0x92, 0xB0));
-            sub.HorizontalAlignment = HorizontalAlignment.Center;
-
-            sp.Children.Add(_splashText);
-            sp.Children.Add(sub);
-            _splash.Child = sp;
-            root.Children.Add(_splash);
-
-            Content = root;
-            StartSplash();
+            Content = _web;
 
             Loaded += OnLoaded;
             if (Program.CornerRadius > 0) SizeChanged += delegate { ApplyRoundRegion(); };
-        }
-
-        private const string SplashTarget = "LOADING";
-        private const string SplashGlyphs = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#%&*+=<>/";
-
-        /// <summary>启动遮罩的 HERMES 式乱码收敛动画。</summary>
-        private void StartSplash()
-        {
-            int step = 0;
-            var rnd = new Random(20260908);
-            _splashTimer = new System.Windows.Threading.DispatcherTimer();
-            _splashTimer.Interval = TimeSpan.FromMilliseconds(70);
-            _splashTimer.Tick += delegate
-            {
-                if (_splashDone) return;
-                step++;
-                int reveal = step / 2;
-                if (reveal > SplashTarget.Length) reveal = SplashTarget.Length;
-                var sb = new StringBuilder();
-                for (int i = 0; i < SplashTarget.Length; i++)
-                {
-                    if (i < reveal) sb.Append(SplashTarget[i]);
-                    else sb.Append(SplashGlyphs[rnd.Next(SplashGlyphs.Length)]);
-                }
-                sb.Append(" █");
-                _splashText.Text = sb.ToString();
-            };
-            _splashTimer.Start();
-
-            // 兜底：万一状态没回来，最多 8 秒也淡出
-            var guard = new System.Windows.Threading.DispatcherTimer();
-            guard.Interval = TimeSpan.FromSeconds(8);
-            guard.Tick += delegate { guard.Stop(); FinishSplash(); };
-            guard.Start();
-        }
-
-        /// <summary>界面就绪：遮罩淡出。</summary>
-        public void FinishSplash()
-        {
-            if (_splashDone || _splash == null) return;
-            _splashDone = true;
-            try { if (_splashTimer != null) _splashTimer.Stop(); } catch { }
-            try
-            {
-                var fade = new System.Windows.Media.Animation.DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(280));
-                fade.Completed += delegate
-                {
-                    try { _splash.Visibility = Visibility.Collapsed; } catch { }
-                };
-                _splash.BeginAnimation(System.Windows.UIElement.OpacityProperty, fade);
-            }
-            catch { try { _splash.Visibility = Visibility.Collapsed; } catch { } }
         }
 
         /// <summary>把窗口裁成圆角：区域外的像素真正透明（能看到桌面）。</summary>
@@ -472,8 +383,7 @@ namespace HermesLite
         private long _scriptSig = -1;
         private int _tickCount;
         private volatile bool _heavyRunning;
-        private volatile bool _verified;
-        private bool _splashNotified;     // 本次校验是否完全通过
+        private volatile bool _verified;     // 本次校验是否完全通过
         private volatile bool _busy;
         private volatile string _busyLabel = "";
         private volatile string _verifyState = "idle";   // idle / running / ok / fail
@@ -1685,7 +1595,6 @@ namespace HermesLite
 
         public void PushStatus()
         {
-            try { if (!_splashNotified) { _splashNotified = true; _win.FinishSplash(); } } catch { }
             if (!_win.Dispatcher.CheckAccess())
             {
                 OnUi(delegate { PushStatus(); });
