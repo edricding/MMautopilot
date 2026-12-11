@@ -235,18 +235,7 @@ function renderHead() {
   } catch (e) {}
 }
 
-function renderStatusbar() {
-  try {
-    const list = (S.windows && S.windows.length) ? S.windows : (S.windowCount ? new Array(S.windowCount) : []);
-    const bound = !!(S.bound || S.ready || (S.account && S.account.ok));
-    const rendered = document.querySelectorAll('#window-list > li, #window-list .win-item').length;
-    if (el.sbService) el.sbService.textContent = (S.api && S.api.port) ? '本地服务 就绪' : '本地服务 未启动';
-    if (el.sbWindows) el.sbWindows.textContent = '窗口 ' + (list.length || rendered);
-    if (el.sbBound) el.sbBound.textContent = bound ? '已绑定' : '未绑定';
-    if (el.sbToken) el.sbToken.textContent = 'TOKEN ' + ((S.api && S.api.token) || '—');
-    if (el.sbScripts) el.sbScripts.textContent = '脚本 ' + (SCRIPTS ? SCRIPTS.length : 0);
-  } catch (e) {}
-}
+function renderStatusbar() { try { renderStatusbarBinding(); } catch (e) {} }
 
 function onStatus(d) {
   S.windows = d.windows || [];
@@ -879,12 +868,12 @@ function renderStatusbarBinding() {
   const api = S.api || {};
   if (svcDot && svcTxt) {
     const on = !!api.port;
-    svcDot.className = 'sb-dot' + (on ? ' is-on' : '');
+    svcDot.className = 'sb-dot' + (on ? ' is-on' : ' is-warn');
+    svcDot.title = on ? '监听服务已就绪' : '监听服务未就绪';
     svcTxt.textContent = '监听服务';
   }
-  if (bindDot && bindTxt) {
+  if (bindTxt) {
     const bound = !!S.bound;
-    bindDot.className = 'sb-dot' + (bound ? ' is-on' : ' is-warn');
     bindTxt.textContent = bound ? ('已绑定 ' + (S.bound.title || S.bound.proc || '')) : '未绑定窗口';
   }
   const tok = $('sb-token');
