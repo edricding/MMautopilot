@@ -65,6 +65,9 @@ namespace MMRecorder
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
         [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr h);
         [DllImport("user32.dll")] private static extern bool GetClientRect(IntPtr hWnd, out RECT r);
+        [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
+        [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int val, int size);
+        private const uint SWP_NOSIZE = 0x0001, SWP_NOMOVE = 0x0002, SWP_NOACTIVATE = 0x0010;
         [DllImport("user32.dll")] private static extern bool ReleaseCapture();
         [DllImport("user32.dll")] private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
         private const int WM_NCLBUTTONDOWN = 0xA1;
@@ -84,6 +87,7 @@ namespace MMRecorder
         private HookProc _mouseProc, _keyProc;
         private IntPtr _mouseHook, _keyHook;
         private WebView2 _web;
+        private GlowWindow _glow;
         private string _hint = "正在查找游戏窗口…";
         private DispatcherTimer _tick;
 
@@ -120,6 +124,10 @@ namespace MMRecorder
             Content = frame;
 
             Loaded += OnLoaded;
+            LocationChanged += delegate { SyncGlow(); };
+            SizeChanged += delegate { SyncGlow(); };
+            StateChanged += delegate { SyncGlow(); };
+            Activated += delegate { BringGlowBehind(); };
             Closed += delegate
             {
                 try { if (_mouseHook != IntPtr.Zero) UnhookWindowsHookEx(_mouseHook); } catch { }
@@ -131,6 +139,7 @@ namespace MMRecorder
                     UnregisterHotKey(h, 22);
                 }
                 catch { }
+                try { if (_glow != null) _glow.Close(); } catch { }
             };
         }
 
@@ -168,11 +177,61 @@ namespace MMRecorder
                     : "未找到游戏窗口，坐标将按屏幕坐标记录";
 
                 StartTick();
+
+                // 霓虹光晕（与 MMautopilot 同款）：独立透明层贴在窗口下面
+                ApplyFrameStyle();
+                _glow = new GlowWindow();
+                _glow.Show();
+                SyncGlow();
             }
             catch (Exception ex)
             {
                 MessageBox.Show("MMRecorder 初始化失败：\n" + ex.Message, "MMRecorder");
             }
+        }
+
+        // ---------------- 霓虹光晕 ----------------
+
+        private void ApplyFrameStyle()
+        {
+            try
+            {
+                IntPtr h = new WindowInteropHelper(this).Handle;
+                int pref = 1;                                   // 直角
+                DwmSetWindowAttribute(h, 33, ref pref, 4);
+                int border = unchecked((int)0x00EFE7FA);        // 浅紫描边
+                DwmSetWindowAttribute(h, 34, ref border, 4);
+            }
+            catch { }
+        }
+
+        private void SyncGlow()
+        {
+            if (_glow == null) return;
+            if (WindowState == WindowState.Minimized)
+            {
+                _glow.Hide();
+                return;
+            }
+            if (!_glow.IsVisible) _glow.Show();
+            _glow.Left = Left - GlowWindow.GlowPad;
+            _glow.Top = Top - GlowWindow.GlowPad;
+            _glow.Width = ActualWidth + GlowWindow.GlowPad * 2;
+            _glow.Height = ActualHeight + GlowWindow.GlowPad * 2;
+            BringGlowBehind();
+        }
+
+        private void BringGlowBehind()
+        {
+            if (_glow == null || !_glow.IsVisible) return;
+            try
+            {
+                IntPtr main = new WindowInteropHelper(this).Handle;
+                IntPtr glow = new WindowInteropHelper(_glow).Handle;
+                if (main == IntPtr.Zero || glow == IntPtr.Zero) return;
+                SetWindowPos(glow, main, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            }
+            catch { }
         }
 
         private static IntPtr FindGameWindow()
@@ -494,6 +553,68 @@ namespace MMRecorder
             if (ms < 30) return;
             if (ms > 3000) ms = 3000;
             steps.Add("{\"op\":\"wait\",\"ms\":" + ms + "}");
+        }
+    }
+
+    /// <summary>
+    /// 霓虹光晕窗口：透明分层窗口，贴在主窗口正下方，紫色辉光溢出到桌面。
+    /// 与 MMautopilot 的 GlowWindow 完全一致。
+    /// </summary>
+    public class GlowWindow : Window
+    {
+        public const int GlowPad = 48;
+
+        public GlowWindow()
+        {
+            WindowStyle = WindowStyle.None;
+            AllowsTransparency = true;
+            Background = Brushes.Transparent;
+            ShowActivated = false;
+            ShowInTaskbar = false;
+            ResizeMode = ResizeMode.NoResize;
+            IsHitTestVisible = false;
+            Topmost = false;
+
+            var root = new Grid();
+
+            var wide = new Border();
+            wide.CornerRadius = new CornerRadius(3);
+            wide.BorderThickness = new Thickness(5);
+            wide.BorderBrush = new SolidColorBrush(Color.FromRgb(0x6D, 0x3B, 0xF5));
+            wide.Margin = new Thickness(GlowPad);
+            wide.Effect = new System.Windows.Media.Effects.BlurEffect
+            {
+                Radius = 30,
+                RenderingBias = System.Windows.Media.Effects.RenderingBias.Quality
+            };
+            root.Children.Add(wide);
+
+            var halo = new Border();
+            halo.CornerRadius = new CornerRadius(3);
+            halo.BorderThickness = new Thickness(10);
+            halo.BorderBrush = new SolidColorBrush(Color.FromRgb(0x8B, 0x5C, 0xF6));
+            halo.Margin = new Thickness(GlowPad);
+            halo.Opacity = 0.55;
+            halo.Effect = new System.Windows.Media.Effects.BlurEffect
+            {
+                Radius = 46,
+                RenderingBias = System.Windows.Media.Effects.RenderingBias.Quality
+            };
+            root.Children.Add(halo);
+
+            var core = new Border();
+            core.CornerRadius = new CornerRadius(3);
+            core.BorderThickness = new Thickness(2);
+            core.BorderBrush = new SolidColorBrush(Color.FromRgb(0xA8, 0x8B, 0xFF));
+            core.Margin = new Thickness(GlowPad);
+            core.Effect = new System.Windows.Media.Effects.BlurEffect
+            {
+                Radius = 8,
+                RenderingBias = System.Windows.Media.Effects.RenderingBias.Quality
+            };
+            root.Children.Add(core);
+
+            Content = root;
         }
     }
 }
