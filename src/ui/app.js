@@ -772,6 +772,9 @@ function renderLogPanel() {
       '<time>' + esc(p.t) + '</time><span>' + esc(p.m) + '</span></div>';
   }).join('');
   const panel = $('logpanel');
+  const savedLh = parseInt(localStorage.getItem('logpanelH') || '0', 10);
+  if (savedLh > 0) panel.style.setProperty('--logpanel-h', savedLh + 'px');
+
   const btn = $('sb-log-toggle');
   if (panel && panel.classList.contains('is-off') && arr.length > logUnread) {
     logUnread = arr.length;

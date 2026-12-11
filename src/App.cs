@@ -437,6 +437,7 @@ namespace HermesLite
                     case "bind": BindIndex(arg); break;
                     case "auto": AutoBind(); break;
                     case "dock": if (arg == "on") EnterDock(); else ExitDock(); break;
+                    case "log": InjectJs("setLogPanel(" + (arg == "off" ? "false" : "true") + ")"); break;
                     case "quit": try { _win.Close(); } catch { } break;
                     case "pkt":
                         if (arg == "off") { PacketSniffer.Stop(); }
@@ -1403,6 +1404,7 @@ namespace HermesLite
                     case "bind": AutoBind(); break;
                     case "detect": CheckLogin(); break;
                     case "verify": RunHeavy("校验", delegate { FullVerify(); }); break;                    case "dock": if (arg == "on") EnterDock(); else ExitDock(); break;
+                    case "log": InjectJs("setLogPanel(" + (arg == "off" ? "false" : "true") + ")"); break;
                     case "quit": try { _win.Close(); } catch { } break;
                     case "pkt":
                         if (arg == "off") { PacketSniffer.Stop(); }
