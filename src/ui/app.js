@@ -908,3 +908,21 @@ renderStatusbarBinding();
     if (app && sb && sb.parentElement !== app) app.appendChild(sb);
   } catch (e) {}
 })();
+
+/* 兜底：确保标题栏窗口控制组里永远有「收起为小窗」按钮（任何页面都可见） */
+(function ensureDockTitlebarButton() {
+  try {
+    var actions = document.querySelector('.win-actions');
+    if (!actions) return;
+    var existing = actions.querySelector('[data-cmd^="dock"]');
+    if (existing) return;
+    var b = document.createElement('button');
+    b.className = 'win-btn win-dock';
+    b.setAttribute('data-cmd', 'dock:on');
+    b.setAttribute('aria-label', '收起为小窗');
+    b.title = '收起为小窗';
+    b.innerHTML = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="1.6" y="2.2" width="8.8" height="7.6" rx="1.2"/><path d="M7.4 2.2v7.6"/><path d="M3.4 6h2.1M4.6 4.9L5.8 6l-1.2 1.1"/></svg>';
+    b.addEventListener('click', function () { post('dock:on'); });
+    actions.insertBefore(b, actions.firstChild);
+  } catch (e) {}
+})();
