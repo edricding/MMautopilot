@@ -11,6 +11,7 @@ except Exception:
     pass
 
 repo = r'E:\Project\GIT\MMautopilot'
+ONLY_GAME_PORT = 16000
 dump = os.path.join(repo, 'bin', 'packet-dump.txt')
 
 frames = []
@@ -23,6 +24,8 @@ with open(dump, 'r', encoding='utf-8', errors='replace') as f:
         flow = parts[1]
         typ = int(parts[2].split('=')[1])
         ln = int(parts[3].split('=')[1])
+        if (':' + str(ONLY_GAME_PORT)) not in parts[1]:
+            continue
         try:
             body = bytes.fromhex(parts[4])
         except Exception:
