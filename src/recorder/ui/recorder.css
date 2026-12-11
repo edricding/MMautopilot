@@ -239,3 +239,12 @@ body {
   width: 11px; height: 11px; fill: none; stroke: var(--ink-3);
   stroke-width: 1.6; stroke-linecap: round; pointer-events: none;
 }
+
+.rdr-dir-hint {
+  display: block;
+  margin-top: 4px;
+  font-style: normal;
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--ink-3);
+}

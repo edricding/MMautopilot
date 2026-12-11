@@ -577,8 +577,8 @@ namespace MMRecorder
             try
             {
                 int steps = Save(wantedName, dispName, type, author, desc, minutes);
-                _hint = "已保存 " + steps + " 步：" + _lastFile;
-                SetToast("已保存 " + steps + " 步：" + _lastFile + "（在 scripts 文件夹）", "ok");
+                _hint = "已保存 " + steps + " 步：" + Path.Combine(_outDir, _lastFile);
+                SetToast("已保存 " + steps + " 步：" + Path.Combine(_outDir, _lastFile), "ok");
                 LogLine("save ok: " + _lastFile + " steps=" + steps);
                 PushState();
             }

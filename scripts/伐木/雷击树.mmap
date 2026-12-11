@@ -1,0 +1,32 @@
+{
+  "format": "mmap",
+  "version": 1,
+  "id": "雷击树",
+  "name": "伐木 - 雷击树",
+  "type": "生活技能",
+  "author": "内置",
+  "description": "由 MMRecorder 录制生成，共 19 步。",
+  "estMinutes": 5,
+  "loop": { "times": 1, "intervalSec": 5, "onError": "retry", "retry": 1 },
+  "steps": [
+    {"op":"wait","ms":679},
+    {"op":"tap","x":67,"y":60},
+    {"op":"wait","ms":1767},
+    {"op":"tap","x":65,"y":591},
+    {"op":"wait","ms":620},
+    {"op":"tap","x":519,"y":217},
+    {"op":"wait","ms":492},
+    {"op":"scroll","x":1226,"y":869,"delta":-120,"times":6},
+    {"op":"wait","ms":186},
+    {"op":"scroll","x":1243,"y":936,"delta":-120,"times":1},
+    {"op":"scroll","x":1242,"y":940,"delta":-120,"times":5},
+    {"op":"wait","ms":185},
+    {"op":"scroll","x":1221,"y":1016,"delta":-120,"times":5},
+    {"op":"wait","ms":33},
+    {"op":"scroll","x":1214,"y":1046,"delta":-120,"times":1},
+    {"op":"wait","ms":316},
+    {"op":"tap","x":1168,"y":1148},
+    {"op":"wait","ms":861},
+    {"op":"tap","x":693,"y":647}
+  ]
+}
