@@ -884,3 +884,12 @@ function renderStatusbarBinding() {
 }
 setInterval(renderStatusbarBinding, 800);
 renderStatusbarBinding();
+
+/* 状态栏必须是 .app 的最后一个子节点，才能全宽贴底 */
+(function relocateStatusbar() {
+  try {
+    var app = document.querySelector('.app');
+    var sb = document.querySelector('.statusbar');
+    if (app && sb && sb.parentElement !== app) app.appendChild(sb);
+  } catch (e) {}
+})();
