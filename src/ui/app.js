@@ -686,9 +686,12 @@ function renderDock() {
     el2.textContent = '第 ' + (e.rounds || 0) + ' 轮 · ' + mm + ':' + ss;
   }
   const running = isEngineRunning();
-  const run = $('dock-run'), stop = $('dock-stop');
-  if (run) run.disabled = !S.ready || selectedScripts.length === 0 || running;
-  if (stop) stop.disabled = !running;
+  const run = $('dock-run');
+  if (run) {
+    run.disabled = running ? false : (!S.ready || selectedScripts.length === 0);
+    run.textContent = running ? '停止挂机' : '开始挂机';
+    run.classList.toggle('is-stop', running);
+  }
 
   const lo = $('dock-loops'), ga = $('dock-gap'), rt = $('dock-retry');
   if (lo) lo.value = DOCK.infinite ? '∞' : DOCK.loops;
@@ -725,8 +728,6 @@ function renderDock() {
     const loops = DOCK.infinite ? 9999 : DOCK.loops;
     post('start:' + selectedScripts[0] + '|' + loops + '|' + DOCK.gap + '|' + DOCK.retry + '|' + DOCK.order);
   });
-  const stop = $('dock-stop');
-  if (stop) stop.addEventListener('click', function () { post('stop'); });
 
   document.querySelectorAll('.dock-step button').forEach(function (b) {
     b.addEventListener('click', function () {
