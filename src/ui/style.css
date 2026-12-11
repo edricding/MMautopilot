@@ -1000,3 +1000,27 @@ body.is-dock .dock-log {
   font-size: 10px; line-height: 1.7;
 }
 body.is-dock .dock-log .t { color: #BDB5CE; margin-right: 5px; }
+/* --- dock whitelist --- */
+/* 小窗模式：body 下除了 .dock 之外的一切都不渲染（彻底解决大窗口元素漏出） */
+html body.is-dock > *:not(.dock) {
+  display: none !important;
+  visibility: hidden !important;
+}
+html body.is-dock > .dock {
+  display: flex !important;
+  visibility: visible !important;
+}
+/* 兜底：主窗口已知区块也强制隐藏 */
+html body.is-dock .app,
+html body.is-dock .body,
+html body.is-dock .rail,
+html body.is-dock .main,
+html body.is-dock .statusbar,
+html body.is-dock .titlebar,
+html body.is-dock .logpanel,
+html body.is-dock .run-card,
+html body.is-dock .plan-card,
+html body.is-dock .scripts-card {
+  display: none !important;
+  visibility: hidden !important;
+}
