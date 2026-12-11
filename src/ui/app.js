@@ -754,20 +754,7 @@ function pushLogEvents(evs) {
   if (Object.keys(LOGBUF.seen).length > 400) LOGBUF.seen = {};
 }
 
-function renderConsole() {
-  const body = $('console-body');
-  if (!body) return;
-  pushLogEvents(S.events);
-  const evs = LOGBUF.lines;
-  body.innerHTML = evs.map(function (ev, i) {
-    const p = parseEvent(ev);
-    return '<div class="ln ' + eventClass(p.m) + (i === 0 ? ' is-new' : '') + '">' +
-      '<time>' + esc(p.t) + '</time><span>' + esc(p.m) + '</span></div>';
-  }).join('');
-  const meta = $('console-meta');
-  if (meta) meta.textContent = evs.length + ' 条';
-}
-
+function renderConsole() { try { renderLogPanel(); } catch (e) {} }
 function renderDockLog() {
   const box = $('dock-log');
   if (!box) return;
@@ -780,14 +767,51 @@ function renderDockLog() {
   if (meta) meta.textContent = LOGBUF.lines.length + ' 条';
 }
 
-/** 通用竖向拖拽：dragEl 拖动 -> 调整 target 的高度变量 */
+let logUnread = 0;
+
+function renderLogPanel() {
+  const body = $('logpanel-body');
+  if (!body) return;
+  pushLogEvents(S.events);
+  const arr = LOGBUF.lines;
+  const count = $('logpanel-count');
+  if (count) count.textContent = String(arr.length);
+  if (!arr.length) { body.innerHTML = '<div class="empty">暂无日志</div>'; return; }
+  body.innerHTML = arr.map(function (ev, i) {
+    const p = parseEvent(ev);
+    return '<div class="ln ' + eventClass(p.m) + (i === 0 ? ' is-new' : '') + '">' +
+      '<time>' + esc(p.t) + '</time><span>' + esc(p.m) + '</span></div>';
+  }).join('');
+  const panel = $('logpanel');
+  const btn = $('sb-log-toggle');
+  if (panel && panel.classList.contains('is-off') && arr.length > logUnread) {
+    logUnread = arr.length;
+    if (btn) btn.classList.add('has-new');
+  }
+}
+
+function setLogPanel(open) {
+  const panel = $('logpanel');
+  const btn = $('sb-log-toggle');
+  if (!panel) return;
+  panel.classList.toggle('is-off', !open);
+  panel.hidden = !open;
+  panel.setAttribute('aria-hidden', open ? 'false' : 'true');
+  if (btn) {
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    btn.title = open ? '关闭运行日志' : '打开运行日志';
+    if (open) { btn.classList.remove('has-new'); logUnread = LOGBUF.lines.length; }
+  }
+  if (open) renderLogPanel();
+}
+
+/** 通用竖向拖拽：拖动调整目标元素高度 */
 function makeSplitter(dragEl, opts) {
   if (!dragEl) return;
   let startY = 0, startH = 0;
   const onMove = function (e) {
     const dy = (e.touches ? e.touches[0].clientY : e.clientY) - startY;
-    let h = opts.invert ? startH - dy : startH + dy;
-    h = Math.max(opts.min, Math.min(opts.max(), h));
+    const h = Math.max(opts.min, Math.min(opts.max(), startH - dy));
     opts.apply(h);
   };
   const onUp = function () {
@@ -806,35 +830,37 @@ function makeSplitter(dragEl, opts) {
   });
 }
 
-(function initSplitters() {
-  // 大窗口控制台
-  const con = $('console');
-  if (con) {
-    const saved = parseInt(localStorage.getItem('consoleH') || '0', 10);
-    if (saved > 0) con.style.setProperty('--console-h', saved + 'px');
-    makeSplitter($('console-grip'), {
-      invert: true,
-      read: function () { return con.getBoundingClientRect().height; },
-      min: 44,
-      max: function () { return Math.round(window.innerHeight * 0.55); },
-      apply: function (h) { con.style.setProperty('--console-h', h + 'px'); },
-      done: function () { localStorage.setItem('consoleH', String(Math.round(con.getBoundingClientRect().height))); }
-    });
-    const tgl = $('sb-windows');
-    if (tgl) tgl.addEventListener('click', function () {
-      const collapsed = con.classList.toggle('is-collapsed');
-      tgl.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-      tgl.title = collapsed ? '展开运行日志' : '收起运行日志';
-    });
-  }
+(function initLogPanel() {
+  const panel = $('logpanel');
+  if (!panel) return;
+  const saved = parseInt(localStorage.getItem('logpanelH') || '0', 10);
+  if (saved > 0) panel.style.setProperty('--logpanel-h', saved + 'px');
 
-  // 小窗日志块
+  const btn = $('sb-log-toggle');
+  if (btn) btn.addEventListener('click', function () {
+    setLogPanel(panel.classList.contains('is-off'));
+  });
+  const close = $('logpanel-close');
+  if (close) close.addEventListener('click', function () { setLogPanel(false); });
+  const clear = $('logpanel-clear');
+  if (clear) clear.addEventListener('click', function () {
+    LOGBUF.lines.length = 0; LOGBUF.seen = {}; renderLogPanel();
+  });
+
+  makeSplitter($('logpanel-grip'), {
+    read: function () { return panel.getBoundingClientRect().height; },
+    min: 120,
+    max: function () { return Math.round(window.innerHeight * 0.6); },
+    apply: function (h) { panel.style.setProperty('--logpanel-h', h + 'px'); },
+    done: function () { localStorage.setItem('logpanelH', String(Math.round(panel.getBoundingClientRect().height))); }
+  });
+
+  // 小窗日志拖拽
   const blk = $('dock-log-block');
   if (blk) {
-    const saved = parseInt(localStorage.getItem('dockLogH') || '0', 10);
-    if (saved > 0) blk.style.setProperty('--dock-log-h', saved + 'px');
+    const hs = parseInt(localStorage.getItem('dockLogH') || '0', 10);
+    if (hs > 0) blk.style.setProperty('--dock-log-h', hs + 'px');
     makeSplitter($('dock-grip'), {
-      invert: true,
       read: function () { return blk.getBoundingClientRect().height; },
       min: 140,
       max: function () { return Math.round(window.innerHeight * 0.7); },
@@ -842,25 +868,29 @@ function makeSplitter(dragEl, opts) {
       done: function () { localStorage.setItem('dockLogH', String(Math.round(blk.getBoundingClientRect().height))); }
     });
   }
+
+  renderLogPanel();
 })();
 
-/* 日志兜底：如果状态消息里没带事件，直接拉一次 /api/status 补历史 */
-function fetchLogHistory() {
-  try {
-    var xhr = new XMLHttpRequest();
-    xhr.open('GET', '/api/status?t=' + Date.now(), true);
-    xhr.timeout = 3000;
-    xhr.onload = function () {
-      if (xhr.status !== 200) return;
-      try {
-        var d = JSON.parse(xhr.responseText);
-        pushLogEvents(d.events);
-        renderConsole();
-        renderDockLog();
-      } catch (e) {}
-    };
-    xhr.send();
-  } catch (e) {}
+/* 状态栏绑定状态 */
+function renderStatusbarBinding() {
+  const svcDot = $('sb-service-dot'), svcTxt = $('sb-service-text');
+  const bindDot = $('sb-binding-dot'), bindTxt = $('sb-binding-text');
+  const api = S.api || {};
+  if (svcDot && svcTxt) {
+    const on = !!api.port;
+    svcDot.className = 'sb-dot' + (on ? ' is-on' : '');
+    svcTxt.textContent = on ? ('本地服务 就绪 · ' + api.port) : '本地服务 未启动';
+  }
+  if (bindDot && bindTxt) {
+    const bound = !!S.bound;
+    bindDot.className = 'sb-dot' + (bound ? ' is-on' : ' is-warn');
+    bindTxt.textContent = bound ? ('已绑定 ' + (S.bound.proc || S.bound.title || '')) : '未绑定窗口';
+  }
+  const tok = $('sb-token');
+  if (tok) tok.textContent = 'TOKEN ' + (api.token || '—');
+  const sc = $('sb-scripts');
+  if (sc) sc.textContent = '脚本 ' + (SCRIPTS ? SCRIPTS.length : 0);
 }
-setInterval(function () { if (!LOGBUF.lines.length) fetchLogHistory(); }, 1500);
-fetchLogHistory();
+setInterval(renderStatusbarBinding, 800);
+renderStatusbarBinding();

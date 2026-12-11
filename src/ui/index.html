@@ -424,36 +424,41 @@
       </section>
 
       <!-- ================= 状态栏 ================= -->
-        <section class="console" id="console" aria-label="运行日志">
-    <div class="console-grip" id="console-grip" role="separator" aria-orientation="horizontal"
+        
+
+  <section class="logpanel is-off" id="logpanel" aria-label="运行日志" aria-hidden="true" hidden>
+    <div class="logpanel-grip" id="logpanel-grip" role="separator" aria-orientation="horizontal"
          aria-label="拖拉调整日志高度" tabindex="0"></div>
-    <header class="console-head">
-      <span class="console-live" aria-hidden="true"></span>
-      <h2 class="console-title">运行日志</h2>
-      <span class="console-meta" id="console-meta">0 条</span>
+    <header class="logpanel-head">
+      <span class="logpanel-title">运行日志</span>
+      <span class="logpanel-count" id="logpanel-count">0</span>
+      <div class="logpanel-tools">
+        <button class="logpanel-btn" id="logpanel-clear" type="button" title="清空日志">清空</button>
+        <button class="logpanel-btn logpanel-close" id="logpanel-close" type="button" title="关闭日志" aria-label="关闭日志">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>
+        </button>
+      </div>
     </header>
-    <div class="console-body" id="console-body" role="log" aria-live="polite"></div>
+    <div class="logpanel-body" id="logpanel-body" role="log" aria-live="polite"></div>
   </section>
 
-<footer class="statusbar">
-        <div class="sb-group">
-          <span class="sb-item" data-tip="本地 HTTP 服务（供 Cardputer 调用）"><i class="live-dot"></i><span id="sb-service">本地服务 就绪</span></span>
-          <span class="sb-item" data-tip="当前扫描到的可见窗口数">
-            <svg viewBox="0 0 16 16"><rect x="2" y="2.6" width="12" height="10.8" rx="2"/><path d="M2 6h12"/></svg>
-            <button class="sb-btn" id="sb-windows" type="button" aria-controls="console" aria-expanded="true" title="展开/收起运行日志">窗口 0</button>
-          </span>
-          <span class="sb-item" data-tip="已绑定的目标窗口">
-            <svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.4"/><circle cx="8" cy="8" r="1.8"/></svg>
-            <span id="sb-bound">未绑定</span>
-          </span>
-        </div>
-        <div class="sb-group sb-right">
-          <span class="sb-item" data-tip="运行时长"><span id="sb-uptime">00:00:00</span></span>
-          <span class="sb-item" data-tip="远程 API 令牌"><svg viewBox="0 0 16 16"><circle cx="5.6" cy="8" r="2.6"/><path d="M8.2 8H14M11.6 8v2.4"/></svg><span id="sb-token">TOKEN —</span></span>
-          <span class="sb-item" data-tip="脚本库文件数"><svg viewBox="0 0 16 16"><path d="M2 5.4A1.4 1.4 0 0 1 3.4 4h3l1.4 1.6H13a1 1 0 0 1 1 1V12a1.4 1.4 0 0 1-1.4 1.4H3.4A1.4 1.4 0 0 1 2 12z"/></svg><span id="sb-scripts">脚本 0</span></span>
-          <span class="sb-item sb-ver" data-tip="玛奇M Autopilot v0.2 · WebView2">v0.2.0</span>
-        </div>
-      </footer>
+  <footer class="statusbar">
+      <div class="sb-left">
+        <span class="sb-item" id="sb-service"><i class="sb-dot" id="sb-service-dot"></i><span id="sb-service-text">本地服务 就绪</span></span>
+        <span class="sb-item" id="sb-binding"><i class="sb-dot" id="sb-binding-dot"></i><span id="sb-binding-text">未绑定</span></span>
+        <span class="sb-item sb-quiet" id="sb-token">TOKEN —</span>
+        <span class="sb-item sb-quiet" id="sb-scripts">脚本 0</span>
+      </div>
+      <div class="sb-right">
+        <button class="sb-log-btn" id="sb-log-toggle" type="button" aria-controls="logpanel" aria-expanded="false" title="打开运行日志">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5h11M2.5 8h7M2.5 11.5h9"/></svg>
+          <span>运行日志</span>
+        </button>
+        <span class="sb-item sb-clock" id="clock">--:--:--</span>
+      </div>
+    </footer>
+
+
     </main>
   </div>
 
