@@ -743,3 +743,51 @@ body.is-dock {
 .sb-clock { font-variant-numeric: tabular-nums; color: var(--ink-3); }
 
 .logpanel[hidden] { display: none !important; }
+/* --- statusbar restore --- */
+/* 状态栏：回到原来的样式（浅边线、小圆点、灰字），右侧放日志开关与时钟 */
+.statusbar {
+  flex: none !important; height: 30px !important;
+  display: flex !important; align-items: center !important;
+  padding: 0 14px !important; gap: 16px !important;
+  border-top: 1px solid var(--line) !important;
+  background: var(--bg) !important;
+  font-size: 11px !important; color: var(--ink-3) !important;
+}
+.sb-left, .sb-right { display: flex; align-items: center; gap: 16px; }
+.sb-right { margin-left: auto; gap: 12px; }
+.sb-item { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.sb-dot { width: 6px; height: 6px; border-radius: 50%; background: #C9C2DA; flex: none; }
+.sb-dot.is-on { background: var(--violet); box-shadow: 0 0 0 3px rgba(109,59,245,.14); }
+.sb-dot.is-warn { background: #D8CBB0; box-shadow: none; }
+.sb-quiet { color: #B4ACC6; }
+.sb-clock { font-variant-numeric: tabular-nums; }
+.sb-ver { color: #C3BBD4; }
+
+/* 日志开关：常态是普通文字，hover 出淡紫胶囊 */
+.sb-log-btn {
+  display: inline-flex; align-items: center; gap: 5px;
+  height: 22px; padding: 0 9px; border: 1px solid transparent; border-radius: var(--r-pill);
+  background: transparent; color: var(--ink-3); font: inherit; cursor: pointer;
+  transition: background .16s ease, color .16s ease;
+}
+.sb-log-btn svg { width: 12px; height: 12px; fill: none; stroke: currentColor;
+  stroke-width: 1.6; stroke-linecap: round; }
+.sb-log-btn:hover { background: var(--violet-soft); color: var(--violet); }
+.sb-log-btn:focus-visible { outline: 2px solid var(--violet); outline-offset: 1px; }
+.sb-log-btn.has-new { color: var(--violet-deep); }
+.sb-log-btn.has-new::after {
+  content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--violet);
+}
+
+/* 日志面板：独立卡片，四周留白与页面一致 */
+.logpanel {
+  margin: 0 14px 8px !important;
+  border: 1px solid var(--line-soft) !important;
+  border-radius: var(--r-card) !important;
+  box-shadow: var(--shadow) !important;
+  background: var(--card) !important;
+  overflow: hidden;
+}
+.logpanel-grip { top: -6px; }
+.logpanel-head { padding: 0 14px; height: 36px; }
+.logpanel-body { padding: 8px 16px 14px; }

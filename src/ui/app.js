@@ -880,12 +880,12 @@ function renderStatusbarBinding() {
   if (svcDot && svcTxt) {
     const on = !!api.port;
     svcDot.className = 'sb-dot' + (on ? ' is-on' : '');
-    svcTxt.textContent = on ? ('本地服务 就绪 · ' + api.port) : '本地服务 未启动';
+    svcTxt.textContent = on ? '本地服务 就绪' : '本地服务 未启动';
   }
   if (bindDot && bindTxt) {
     const bound = !!S.bound;
     bindDot.className = 'sb-dot' + (bound ? ' is-on' : ' is-warn');
-    bindTxt.textContent = bound ? ('已绑定 ' + (S.bound.proc || S.bound.title || '')) : '未绑定窗口';
+    bindTxt.textContent = bound ? ('已绑定 ' + (S.bound.title || S.bound.proc || '')) : '未绑定窗口';
   }
   const tok = $('sb-token');
   if (tok) tok.textContent = 'TOKEN ' + (api.token || '—');
