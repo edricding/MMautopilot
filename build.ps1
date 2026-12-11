@@ -59,6 +59,15 @@ Copy-Item (Join-Path $lib 'Microsoft.Web.WebView2.Wpf.dll')  (Join-Path $bin 'Mi
 Copy-Item (Join-Path $here 'assets\icon\app.ico')            (Join-Path $bin 'app.ico') -Force
 Copy-Item (Join-Path $here 'ocr.ps1')                        (Join-Path $bin 'ocr.ps1') -Force
 
+# WinDivert（抓包驱动）：dll 与 sys 必须放在同一目录
+if (Test-Path (Join-Path $lib 'WinDivert.dll')) {
+  New-Item -ItemType Directory -Force -Path (Join-Path $bin 'driver') | Out-Null
+  Copy-Item (Join-Path $lib 'WinDivert.dll') (Join-Path $bin 'driver\WinDivert.dll') -Force
+  if (Test-Path (Join-Path $lib 'WinDivert64.sys')) {
+    Copy-Item (Join-Path $lib 'WinDivert64.sys') (Join-Path $bin 'driver\WinDivert64.sys') -Force
+  }
+}
+
 if (Test-Path (Join-Path $lib 'interception.dll')) {
   New-Item -ItemType Directory -Force -Path (Join-Path $bin 'driver') | Out-Null
   Copy-Item (Join-Path $lib 'interception.dll') (Join-Path $bin 'driver\interception.dll') -Force

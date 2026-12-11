@@ -432,6 +432,14 @@ namespace HermesLite
                     case "scan": Scan(); break;
                     case "bind": BindIndex(arg); break;
                     case "auto": AutoBind(); break;
+                    case "pkt":
+                        if (arg == "off") { PacketSniffer.Stop(); }
+                        else
+                        {
+                            string dump = Path.Combine(MainWindow.AppDir, "packet-dump.txt");
+                            if (PacketSniffer.Start(dump)) Log("抓包中，数据写入 " + dump);
+                        }
+                        break;
                     case "verify": RunHeavy("校验", delegate { FullVerify(); }); break;
                     case "calibrate": RunHeavy("校验", delegate { FullVerify(); }); break;
                     case "iclick": InterceptionClickAt(arg); break;
@@ -1178,7 +1186,15 @@ namespace HermesLite
                     case "scan": Scan(); break;
                     case "bind": AutoBind(); break;
                     case "detect": CheckLogin(); break;
-                    case "verify": RunHeavy("校验", delegate { FullVerify(); }); break;
+                    case "verify": RunHeavy("校验", delegate { FullVerify(); }); break;                    case "pkt":
+                        if (arg == "off") { PacketSniffer.Stop(); }
+                        else
+                        {
+                            string dump = Path.Combine(MainWindow.AppDir, "packet-dump.txt");
+                            if (PacketSniffer.Start(dump)) Log("抓包中，数据写入 " + dump);
+                        }
+                        break;
+
                     case "calibrate": RunHeavy("校验", delegate { FullVerify(); }); break;
                     case "readhud": RunHeavy("读取信息", delegate { ReadHud(true); }); break;
                     case "iclick": InterceptionClickAt(arg); break;
@@ -1287,6 +1303,9 @@ namespace HermesLite
               .Append("}");
             sb.Append(",\"verifyState\":\"").Append(Esc(_verifyState)).Append("\"");
             sb.Append(",\"verifyMsg\":\"").Append(Esc(_verifyMsg)).Append("\"");
+            sb.Append(",\"pkt\":{\"running\":").Append(PacketSniffer.Running ? "true" : "false")
+              .Append(",\"packets\":").Append(PacketSniffer.PacketsSeen)
+              .Append(",\"frames\":").Append(PacketSniffer.FramesSeen).Append("}");
             sb.Append(",\"busy\":").Append(_busy ? "true" : "false");
             sb.Append(",\"busyLabel\":\"").Append(Esc(_busyLabel)).Append("\"");
             bool isReady = _bound != null && _verified && _hud.Ok;
