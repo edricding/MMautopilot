@@ -55,6 +55,18 @@
     if (e.key === 'F10') { e.preventDefault(); post('toggle'); }
   });
 
+  // ---------- toast ----------
+  var toastTimer = null;
+  function showToast(text, kind) {
+    var t = $('toast');
+    if (!t) return;
+    t.textContent = text || '';
+    t.className = 'rdr-toast' + (kind === 'ok' ? ' is-ok' : (kind === 'err' ? ' is-err' : ''));
+    t.hidden = !text;
+    if (toastTimer) clearTimeout(toastTimer);
+    if (text) toastTimer = setTimeout(function () { t.hidden = true; }, 4000);
+  }
+
   // ---------- 状态渲染 ----------
   function render(st) {
     if (!st || st.t !== 'state') return;
@@ -88,6 +100,8 @@
 
     var lc = $('log-count');
     if (lc) lc.textContent = String(st.count || 0);
+
+    if (st.toast) showToast(st.toast, st.toastKind);
 
     var lines = $('lines');
     if (lines && st.log) {

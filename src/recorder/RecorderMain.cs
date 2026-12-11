@@ -89,6 +89,20 @@ namespace MMRecorder
         private WebView2 _web;
         private GlowWindow _glow;
         private string _hint = "正在查找游戏窗口…";
+        private string _toast = "";
+        private string _toastKind = "";
+        private int _toastSeq;
+
+        /// <summary>诊断日志：MMRecorder.log（与 exe 同目录）。</summary>
+        private static void LogLine(string m)
+        {
+            try
+            {
+                File.AppendAllText(Path.Combine(Program.AppDir, "MMRecorder.log"),
+                    DateTime.Now.ToString("HH:mm:ss.fff") + "  " + m + "\r\n", new UTF8Encoding(false));
+            }
+            catch { }
+        }
         private DispatcherTimer _tick;
 
         public RecorderWindow()
@@ -265,6 +279,7 @@ namespace MMRecorder
             try { msg = e.TryGetWebMessageAsString(); } catch { }
             if (msg == null) msg = "";
             msg = msg.Trim();
+            LogLine("msg <- " + msg);
             switch (msg)
             {
                 case "toggle": if (_recording) StopRecording(); else StartRecording(); break;
@@ -293,7 +308,9 @@ namespace MMRecorder
                 sb.Append("{\"t\":\"state\",\"recording\":").Append(_recording ? "true" : "false")
                   .Append(",\"ms\":").Append(ms)
                   .Append(",\"count\":").Append(_events.Count)
-                  .Append(",\"hint\":\"").Append(Esc(_hint)).Append("\",\"log\":[");
+                  .Append(",\"hint\":\"").Append(Esc(_hint))
+                  .Append("\",\"toast\":\"").Append(_toastSent == _toastSeq ? "" : Esc(_toast))
+                  .Append("\",\"toastKind\":\"").Append(Esc(_toastKind)).Append("\",\"log\":[");
                 int start = Math.Max(0, _events.Count - 8);
                 bool first = true;
                 for (int i = start; i < _events.Count; i++)
@@ -303,12 +320,14 @@ namespace MMRecorder
                     sb.Append('"').Append(Esc(Fmt(_events[i]))).Append('"');
                 }
                 sb.Append("]}");
+                if (_toastSent != _toastSeq) _toastSent = _toastSeq;
                 _web.CoreWebView2.PostWebMessageAsJson(sb.ToString());
             }
             catch { }
         }
 
         private int _lastT;
+        private int _toastSent = -1;
 
         private static string Esc(string s)
         {
@@ -454,9 +473,11 @@ namespace MMRecorder
 
         private void SaveScript()
         {
+            LogLine("save: events=" + _events.Count);
             if (_events.Count == 0)
             {
                 _hint = "还没有录制内容，先按 F9 开始录制";
+                SetToast("还没有录制内容，先按 F9 开始录制", "err");
                 PushState();
                 return;
             }
@@ -464,13 +485,24 @@ namespace MMRecorder
             {
                 int steps = Save();
                 _hint = "已保存 " + steps + " 步：" + _lastFile;
+                SetToast("已保存 " + steps + " 步：" + _lastFile + "（在 scripts 文件夹）", "ok");
+                LogLine("save ok: " + _lastFile + " steps=" + steps);
                 PushState();
             }
             catch (Exception ex)
             {
                 _hint = "保存失败：" + ex.Message;
+                SetToast("保存失败：" + ex.Message, "err");
+                LogLine("save failed: " + ex.Message);
                 PushState();
             }
+        }
+
+        private void SetToast(string text, string kind)
+        {
+            _toast = text;
+            _toastKind = kind;
+            _toastSeq = Environment.TickCount;
         }
 
         private string _lastFile = "";

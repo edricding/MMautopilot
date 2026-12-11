@@ -138,3 +138,29 @@ body {
   font-size: 10px;
   color: var(--ink-3);
 }
+
+/* 操作反馈 toast */
+.rdr-toast {
+  position: fixed;
+  left: 50%;
+  top: 60px;
+  transform: translateX(-50%);
+  max-width: 360px;
+  padding: 9px 14px;
+  border-radius: var(--r-ctl);
+  background: var(--ink);
+  color: #fff;
+  font-size: 11.5px;
+  line-height: 1.5;
+  box-shadow: 0 10px 30px -12px rgba(30, 23, 51, .55);
+  z-index: 300;
+  animation: rdrToastIn .18s ease-out;
+  word-break: break-all;
+}
+.rdr-toast[hidden] { display: none !important; }
+.rdr-toast.is-ok { background: var(--green); }
+.rdr-toast.is-err { background: var(--red); }
+@keyframes rdrToastIn {
+  from { opacity: 0; transform: translate(-50%, -6px); }
+  to   { opacity: 1; transform: translate(-50%, 0); }
+}
