@@ -298,8 +298,7 @@ namespace MMRecorder
             try { msg = e.TryGetWebMessageAsString(); } catch { }
             if (msg == null) msg = "";
             msg = msg.Trim();
-            if (msg.Length > 40) msg = msg.Substring(0, 40);
-            LogLine("msg <- " + msg);
+            LogLine("msg <- " + (msg.Length > 70 ? msg.Substring(0, 70) + "..." : msg));
             if (msg == "pickdir") { PickDir(); return; }
             if (msg.StartsWith("save:", StringComparison.Ordinal))
             {
@@ -554,7 +553,14 @@ namespace MMRecorder
                 }
                 else wantedName = payload;
             }
-            catch { wantedName = payload; }
+            catch (Exception ex)
+            {
+                LogLine("save payload parse error: " + ex.Message);
+                SetToast("保存失败：参数解析错误", "err");
+                PushState();
+                return;
+            }
+            if (string.IsNullOrEmpty(wantedName)) wantedName = "";
 
             if (!string.IsNullOrEmpty(dir)) _outDir = dir;
             wantedName = SanitizeName(wantedName);
