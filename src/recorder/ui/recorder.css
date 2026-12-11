@@ -248,3 +248,9 @@ body {
   line-height: 1.5;
   color: var(--ink-3);
 }
+
+.rdr-save:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+.rdr-save:disabled:hover { background: var(--violet-soft); color: var(--violet); }

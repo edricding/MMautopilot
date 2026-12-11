@@ -95,7 +95,11 @@
   }
 
   var saveBtn = $('save');
-  if (saveBtn) saveBtn.addEventListener('click', function () { openSaveForm(); });
+  var isRecording = false;
+  if (saveBtn) saveBtn.addEventListener('click', function () {
+    if (isRecording) { showToast('请先按 F10 停止录制，再保存脚本', 'err'); return; }
+    openSaveForm();
+  });
 
   var pick = $('f-pickdir');
   if (pick) pick.addEventListener('click', function () { post('pickdir'); });
@@ -167,6 +171,13 @@
     if (btn) {
       btn.textContent = st.recording ? 'F10 停止录制' : 'F9 开始录制';
       btn.classList.toggle('is-recording', !!st.recording);
+    }
+
+    isRecording = !!st.recording;
+    if (saveBtn) {
+      saveBtn.disabled = isRecording;
+      saveBtn.setAttribute('aria-disabled', isRecording ? 'true' : 'false');
+      saveBtn.title = isRecording ? '录制中不可保存，请先按 F10 停止' : '保存脚本';
     }
 
     var lc = $('log-count');
