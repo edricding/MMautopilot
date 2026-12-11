@@ -922,3 +922,15 @@ body.is-dock {
   padding: 0 6px !important; margin: 0 !important;
 }
 .statusbar .sb-left, .statusbar .sb-right { display: flex; align-items: center; gap: 12px; }
+/* --- statusbar breathing --- */
+/* 状态栏上下留一点呼吸空间（原来 30px 太紧） */
+.statusbar {
+  height: 38px !important;
+  padding: 4px 16px !important;
+}
+.statusbar .sb-item, .statusbar .sb-log-btn, .statusbar .sb-clock {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+}
+/* 日志浮层底边要贴合新的状态栏高度 */
+.logpanel { bottom: 38px !important; }
