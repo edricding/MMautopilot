@@ -720,6 +720,7 @@ function renderDock() {
 
   const run = $('dock-run');
   if (run) run.addEventListener('click', function () {
+    if (isEngineRunning()) { post('stop'); return; }
     if (!S.ready || selectedScripts.length === 0) return;
     const loops = DOCK.infinite ? 9999 : DOCK.loops;
     post('start:' + selectedScripts[0] + '|' + loops + '|' + DOCK.gap + '|' + DOCK.retry + '|' + DOCK.order);

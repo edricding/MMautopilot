@@ -1108,3 +1108,11 @@ body.is-dock .dock-log-head { margin: 6px 0 6px !important; }
 /* --- engine tag states --- */
 .tag-live { background: rgba(14,155,108,.10) !important; color: var(--green) !important; }
 .tag-warn { background: rgba(176,116,11,.10) !important; color: var(--amber) !important; }
+/* --- dock run button stop state --- */
+body.is-dock .dock-actions { grid-template-columns: 1fr !important; }
+.dock-btn-primary.is-stop {
+  background: var(--red) !important;
+  color: #fff !important;
+  border-color: var(--red) !important;
+}
+.dock-btn-primary.is-stop:hover { background: #B92E40 !important; }
