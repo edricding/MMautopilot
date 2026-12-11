@@ -119,6 +119,18 @@ Remove-Item (Join-Path $bin 'recorder-ui') -Recurse -Force -ErrorAction Silently
 Copy-Item (Join-Path $here 'src\recorder\ui') (Join-Path $bin 'recorder-ui') -Recurse -Force
 Copy-Item (Join-Path $here 'src\ui\style.css') (Join-Path $bin 'recorder-ui\style.css') -Force
 
+
+# 脚本复制校验：避免出现 bin\scripts 只有空文件夹的情况
+$srcCount = 0
+Get-ChildItem (Join-Path $here 'scripts') -Recurse -Filter '*.mmap' -ErrorAction SilentlyContinue | ForEach-Object { $srcCount = $srcCount + 1 }
+$dstCount = 0
+Get-ChildItem (Join-Path $bin 'scripts') -Recurse -Filter '*.mmap' -ErrorAction SilentlyContinue | ForEach-Object { $dstCount = $dstCount + 1 }
+if ($srcCount -ne $dstCount) {
+  Write-Host ('script check FAILED: src=' + $srcCount + ' bin=' + $dstCount) -ForegroundColor Red
+  exit 1
+}
+Write-Host ('script check OK: ' + $dstCount + ' mmap files') -ForegroundColor DarkGray
+
 Remove-Item (Join-Path $bin 'ui') -Recurse -Force -ErrorAction SilentlyContinue
 Copy-Item (Join-Path $here 'src\ui') (Join-Path $bin 'ui') -Recurse -Force
 
