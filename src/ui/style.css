@@ -837,20 +837,6 @@ body.is-dock {
 }
 .logpanel[hidden] { display: none !important; }
 
-/* 拖拽条：贴在日志区上沿，细线提示可拖 */
-.logpanel-grip {
-  position: absolute; left: 0; right: 0; top: -5px; height: 10px;
-  cursor: row-resize; z-index: 4; touch-action: none;
-}
-.logpanel-grip::after {
-  content: ''; position: absolute; left: 50%; top: 4px; translate: -50% 0;
-  width: 46px; height: 2px; border-radius: 2px; background: transparent;
-  transition: background .16s ease, width .16s ease;
-}
-.logpanel-grip:hover::after, .logpanel-grip:focus-visible::after {
-  background: var(--violet-line); width: 72px;
-}
-.logpanel-grip:focus-visible { outline: 2px solid var(--violet); outline-offset: -2px; }
 
 /* 日志正文：铺满、等宽、可选中复制 */
 .logpanel-body {
@@ -867,3 +853,19 @@ body.is-dock {
 .logpanel-body .ln.is-err span { color: var(--red); }
 .logpanel-body .ln.is-ok span { color: var(--green); }
 .logpanel-body .empty { color: var(--ink-3); }
+/* --- logpanel spacing --- */
+.logpanel {
+  flex: none !important;
+  height: 220px !important;             /* 固定高度，不可拖拽 */
+  margin: 12px 0 8px !important;        /* 与上方内容、下方状态栏都留间隔 */
+  border: 0 !important;
+  border-top: 1px solid var(--line) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: var(--bg) !important;
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.logpanel-body { overflow-y: auto !important; scrollbar-gutter: stable; }
+.logpanel-body::-webkit-scrollbar { width: 8px; }
+.logpanel-body::-webkit-scrollbar-thumb { background: var(--line); border-radius: 4px; }
+.logpanel-body::-webkit-scrollbar-thumb:hover { background: #DCD4EE; }

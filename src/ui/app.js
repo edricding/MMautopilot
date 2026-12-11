@@ -822,8 +822,6 @@ function makeSplitter(dragEl, opts) {
 (function initLogPanel() {
   const panel = $('logpanel');
   if (!panel) return;
-  const saved = parseInt(localStorage.getItem('logpanelH') || '0', 10);
-  if (saved > 0) panel.style.setProperty('--logpanel-h', saved + 'px');
 
   const btn = $('sb-log-toggle');
   if (btn) btn.addEventListener('click', function () {
