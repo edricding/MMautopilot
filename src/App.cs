@@ -747,6 +747,27 @@ namespace HermesLite
             if (_bound == null) { Log("校验失败：未绑定窗口"); return false; }
             DateTime t0 = DateTime.Now;
 
+            // ---- 0) 保证处于主界面：找不到金币图标就先 ESC（关掉残留面板）再重试一次 ----
+            {
+                bool mainScreen = false;
+                for (int t = 0; t < 2; t++)
+                {
+                    SD.Bitmap pre = Cap.Capture(_bound.Handle, 0);
+                    double ps;
+                    System.Drawing.Point? pi = null;
+                    if (pre != null)
+                    {
+                        try { pi = HudReader.FindGoldIcon(pre, out ps); }
+                        finally { pre.Dispose(); }
+                    }
+                    if (pi.HasValue) { mainScreen = true; break; }
+                    Log("未检测到主界面，按 ESC 归位（" + (t + 1) + "）");
+                    Input.RealEsc();
+                    Thread.Sleep(700);
+                }
+                if (!mainScreen) { _verifyMsg = "未检测到游戏主界面（可能不在游戏内）"; Log("校验失败：" + _verifyMsg); return false; }
+            }
+
             // ---- 1) 主界面判断 + 定位金币图标（模板匹配，不走 OCR）----
             SD.Bitmap bmp = Cap.Capture(_bound.Handle, 0);
             if (bmp == null) { Log("校验失败：截图失败"); return false; }
@@ -796,13 +817,19 @@ namespace HermesLite
             Thread.Sleep(1150);                      // 面板动画（太快截会抓到半透明状态）
 
             // ---- 3) 读面板（只截上半屏，减少 OCR 面积）----
-            SD.Bitmap pb = Cap.Capture(_bound.Handle, 0);
-            if (pb == null) { Log("校验失败：面板截图失败"); return false; }
-            PanelReader.Result pr;
-            try { pr = PanelReader.Read(pb); }
-            finally { pb.Dispose(); }
+            // 面板已打开，读取失败时重试（重新截图再读，最多 3 次）
+            PanelReader.Result pr = new PanelReader.Result();
+            for (int attempt = 0; attempt < 2; attempt++)
+            {
+                SD.Bitmap pb = Cap.Capture(_bound.Handle, 0);
+                if (pb == null) { if (attempt == 1) { Log("校验失败：面板截图失败"); return false; } continue; }
+                try { pr = PanelReader.Read(pb); }
+                finally { pb.Dispose(); }
+                Program.L("panel debug: " + pr.Debug);
+                if (pr.Ok) break;
+                if (attempt < 1) Thread.Sleep(300);
+            }
 
-            Program.L("panel debug: " + pr.Debug);
             if (!pr.Ok)
             {
                 _verifyMsg = "货币面板没有打开或读取失败";
@@ -1308,7 +1335,7 @@ namespace HermesLite
               .Append(",\"frames\":").Append(PacketSniffer.FramesSeen).Append("}");
             sb.Append(",\"busy\":").Append(_busy ? "true" : "false");
             sb.Append(",\"busyLabel\":\"").Append(Esc(_busyLabel)).Append("\"");
-            bool isReady = _bound != null && _verified && _hud.Ok;
+            bool isReady = _bound != null && _verified && _hud.Ok && _verifyState == "ok";
             sb.Append(",\"ready\":").Append(isReady ? "true" : "false");
             sb.Append(",\"readyReason\":\"").Append(
                 _bound == null ? "未绑定窗口" :

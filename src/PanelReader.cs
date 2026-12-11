@@ -39,21 +39,6 @@ namespace HermesLite
         /// 按「行聚合 + 左右列」取值，不依赖标签文字 OCR（标签偶尔会认错）。
         /// </summary>
         // ---------------- 图标模板（金币/银币/魔族贡品）----------------
-        /// <summary>调试：把裁剪区域存盘（排查用）</summary>
-        private static void DebugDump(Bitmap src, Rectangle rc, string tag)
-        {
-            try
-            {
-                string dir = System.IO.Path.Combine(MainWindow.AppDir, "panel-debug");
-                System.IO.Directory.CreateDirectory(dir);
-                rc.Intersect(new Rectangle(0, 0, src.Width, src.Height));
-                if (rc.Width <= 0 || rc.Height <= 0) return;
-                using (Bitmap c = src.Clone(rc, src.PixelFormat))
-                    c.Save(System.IO.Path.Combine(dir, tag + ".png"), System.Drawing.Imaging.ImageFormat.Png);
-            }
-            catch { }
-        }
-
         private static Bitmap _tplGold, _tplSilver, _tplTribute;
 
         private static Bitmap LoadTpl(string name)
@@ -193,9 +178,9 @@ namespace HermesLite
                 if (g >= 0) r.Gold = g;
             }
             if (r.Silver < 0 && sp.HasValue && ReadFracRightOf(words, sp.Value, out v, out c))
-            { r.Silver = v; r.SilverCap = c; }
+            { if (v >= 0 && v <= 100) { r.Silver = v; r.SilverCap = 100; } }
             if (r.Tribute < 0 && tp.HasValue && ReadFracRightOf(words, tp.Value, out v, out c))
-            { r.Tribute = v; r.TributeCap = c; }
+            { if (v >= 0 && v <= 10) { r.Tribute = v; r.TributeCap = 10; } }
         }
 
         /// <summary>图标右侧同一行的整数（限定 x 上界）。</summary>
@@ -245,6 +230,151 @@ namespace HermesLite
             return text;
         }
 
+        // ---------------- 面板字模识别（白粗体数字，确定性） ----------------
+        private static Dictionary<char, List<float[]>> _panelDigits;
+
+        private static Dictionary<char, List<float[]>> PanelDigits
+        {
+            get
+            {
+                if (_panelDigits != null) return _panelDigits;
+                var d = new Dictionary<char, List<float[]>>();
+                try
+                {
+                    string dir = System.IO.Path.Combine(MainWindow.AppDir, "templates", "panel-digits");
+                    if (!System.IO.Directory.Exists(dir)) return d;
+                    string[] files = System.IO.Directory.GetFiles(dir, "*.png");
+                    for (int i = 0; i < files.Length; i++)
+                    {
+                        string name = System.IO.Path.GetFileNameWithoutExtension(files[i]);
+                        if (name.Length == 0) continue;
+                        char ch = name[0];
+                        if (ch < '0' || ch > '9') continue;
+                        using (var b = new System.Drawing.Bitmap(files[i]))
+                        {
+                            float[] v = ToVec16x22(b);
+                            if (v == null) continue;
+                            if (!d.ContainsKey(ch)) d[ch] = new List<float[]>();
+                            d[ch].Add(v);
+                        }
+                    }
+                }
+                catch { }
+                _panelDigits = d;
+                return d;
+            }
+        }
+
+        private static float[] ToVec16x22(Bitmap b)
+        {
+            try
+            {
+                float[] v = new float[16 * 22];
+                using (var t = new Bitmap(16, 22, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
+                {
+                    using (var g = Graphics.FromImage(t))
+                    {
+                        g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBilinear;
+                        g.DrawImage(b, new Rectangle(0, 0, 16, 22));
+                    }
+                    for (int y = 0; y < 22; y++)
+                        for (int x = 0; x < 16; x++)
+                            v[y * 16 + x] = t.GetPixel(x, y).R / 255f;
+                }
+                return v;
+            }
+            catch { return null; }
+        }
+
+        /// <summary>把区域里「白色粗体数字」按字形切分并识别，返回数字串（失败返回空串）。</summary>
+        private static string ReadWhiteDigits(Bitmap bmp, Rectangle area)
+        {
+            var dict = PanelDigits;
+            if (dict.Count == 0) return "";
+
+            area.Intersect(new Rectangle(0, 0, bmp.Width, bmp.Height));
+            if (area.Width < 4 || area.Height < 8) return "";
+
+            // 白体掩码
+            int w = area.Width, h = area.Height;
+            bool[,] mask = new bool[w, h];
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    Color c = bmp.GetPixel(area.X + x, area.Y + y);
+                    int lum = (c.R * 299 + c.G * 587 + c.B * 114) / 1000;
+                    mask[x, y] = lum >= 150;
+                }
+            }
+
+            // 列投影分段
+            List<int[]> segs = new List<int[]>();
+            int i = 0;
+            while (i < w)
+            {
+                if (ColumnSum(mask, i, h) > 0)
+                {
+                    int x1 = i;
+                    while (i < w && ColumnSum(mask, i, h) > 0) i++;
+                    segs.Add(new int[] { x1, i - 1 });
+                }
+                else i++;
+            }
+
+            double scale = bmp.Height / 1239.0;
+            int minH = (int)(10 * scale), maxW = (int)(14 * scale);
+            if (minH < 6) minH = 6;
+            if (maxW < 8) maxW = 8;
+
+            string result = "";
+            for (int k = 0; k < segs.Count; k++)
+            {
+                int x1 = segs[k][0], x2 = segs[k][1];
+                int y1 = -1, y2 = -1;
+                for (int y = 0; y < h; y++)
+                {
+                    bool any = false;
+                    for (int x = x1; x <= x2; x++) if (mask[x, y]) { any = true; break; }
+                    if (any) { if (y1 < 0) y1 = y; y2 = y; }
+                }
+                if (y1 < 0) continue;
+                int gw = x2 - x1 + 1, gh = y2 - y1 + 1;
+                if (gh < minH || gw > maxW) continue;      // 逗号/斜杠/杂质
+
+                using (var gb = new Bitmap(gw, gh, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
+                {
+                    for (int y = 0; y < gh; y++)
+                        for (int x = 0; x < gw; x++)
+                            gb.SetPixel(x, y, mask[x1 + x, y1 + y] ? Color.White : Color.Black);
+
+                    float[] v = ToVec16x22(gb);
+                    if (v == null) continue;
+                    char best = '?';
+                    double bestD = 1e9;
+                    foreach (var kv in dict)
+                    {
+                        for (int s = 0; s < kv.Value.Count; s++)
+                        {
+                            double dsum = 0;
+                            float[] tv = kv.Value[s];
+                            for (int q = 0; q < v.Length; q++) dsum += Math.Abs(v[q] - tv[q]);
+                            if (dsum < bestD) { bestD = dsum; best = kv.Key; }
+                        }
+                    }
+                    if (best != '?') result += best;
+                }
+            }
+            return result;
+        }
+
+        private static int ColumnSum(bool[,] mask, int x, int h)
+        {
+            int s = 0;
+            for (int y = 0; y < h; y++) if (mask[x, y]) s++;
+            return s;
+        }
+
         private static long ReadIntByIcon(Bitmap bmp, System.Drawing.Point icon, int limitX)
         {
             int x1 = Math.Max(0, icon.X + 470);
@@ -253,9 +383,8 @@ namespace HermesLite
             int y2 = Math.Min(bmp.Height, icon.Y + 10);
             if (x2 - x1 < 30) return -1;
             Rectangle band = new Rectangle(x1, y1, x2 - x1, y2 - y1);
-            DebugDump(bmp, band, "int_" + icon.X + "_" + icon.Y);
 
-            int[] scales = new int[] { 4, 6, 3 };
+            int[] scales = new int[] { 4, 3, 6 };
             for (int i = 0; i < scales.Length; i++)
             {
                 string text = OcrAreaTextScale(bmp, band, scales[i]);
@@ -264,6 +393,23 @@ namespace HermesLite
                 {
                     long v;
                     if (long.TryParse(d, out v)) return v;
+                }
+            }
+
+            // 字模兜底（OCR 读不出时）
+            {
+                int tx1 = Math.Max(0, icon.X + 440);
+                int tx2 = Math.Min(bmp.Width, Math.Min(limitX, icon.X + 700));
+                int ty1 = Math.Max(0, icon.Y - 44);
+                int ty2 = Math.Min(bmp.Height, icon.Y + 8);
+                if (tx2 - tx1 >= 20)
+                {
+                    string wd = ReadWhiteDigits(bmp, new Rectangle(tx1, ty1, tx2 - tx1, ty2 - ty1));
+                    if (wd.Length > 0 && wd.Length <= 12)
+                    {
+                        long wv;
+                        if (long.TryParse(wd, out wv)) return wv;
+                    }
                 }
             }
             return -1;
@@ -281,12 +427,37 @@ namespace HermesLite
             int y2 = Math.Min(bmp.Height, icon.Y + 6);
             if (x2 - x1 < 30) return false;
             Rectangle band = new Rectangle(x1, y1, x2 - x1, y2 - y1);
-            DebugDump(bmp, band, "frac_" + icon.X + "_" + icon.Y);
 
             long v, c;
             string dbg;
 
-            // ① 字模识别（投影分割 + 模板匹配，不开 OCR 子进程）
+            // ① 分子：白体字模识别（多裁几种区域，只采用通过合理性校验的结果）
+            Rectangle[] bands = new Rectangle[]
+            {
+                band,
+                new Rectangle(Math.Min(Math.Max(0, bmp.Width - 40), icon.X + 505), icon.Y - 44, 120, 52),
+                new Rectangle(Math.Min(Math.Max(0, bmp.Width - 40), icon.X + 545), icon.Y - 44, 80, 52),
+            };
+            for (int bi = 0; bi < bands.Length; bi++)
+            {
+                Rectangle bb = bands[bi];
+                bb.Intersect(new Rectangle(0, 0, bmp.Width, bmp.Height));
+                if (bb.Width < 20 || bb.Height < 12) continue;
+                string num = ReadWhiteDigits(bmp, bb);
+                if (num.Length == 0 || num.Length > 3) continue;
+                long nv;
+                if (!long.TryParse(num, out nv)) continue;
+
+                // 分母按图标所在列判定：右列=銀幣(100)，左列=魔族貢品(10)
+                long cv = (icon.X > bmp.Width * 0.45) ? 100 : 10;
+
+                // 合理性：分子不能超过分母（銀幣 ≤100、魔族貢品 ≤10）
+                if (nv < 0 || nv > cv) continue;
+                value = nv; cap = cv;
+                return true;
+            }
+
+            // ② 回退：旧字模集
             if (DigitReader.ReadFraction(bmp, band, false, out v, out c, out dbg)) { value = v; cap = c; return true; }
             if (DigitReader.ReadFraction(bmp, band, true, out v, out c, out dbg)) { value = v; cap = c; return true; }
 
@@ -298,6 +469,35 @@ namespace HermesLite
                 if (ParseFractionText(text, out v, out c)) { value = v; cap = c; return true; }
             }
             return false;
+        }
+
+        /// <summary>OCR 读分母（灰体小字），只返回分母数值。</summary>
+        private static long ReadDenominatorByOcr(Bitmap bmp, Rectangle band)
+        {
+            int[] scales = new int[] { 12, 10, 8 };
+            for (int i = 0; i < scales.Length; i++)
+            {
+                List<OcrWord> ws = Ocr.ReadWords(bmp, band, scales[i], false);
+                for (int k = 0; k < ws.Count; k++)
+                {
+                    string t = ws[k].Text ?? "";
+                    for (int q = 0; q < t.Length; q++)
+                    {
+                        if (t[q] != '/') continue;
+                        string b = digitsOf(t.Substring(q + 1));
+                        long cv;
+                        if (b.Length > 0 && long.TryParse(b, out cv)) return cv;
+                    }
+                    // 词本身可能只有分母
+                    if (t.Length > 0 && t[0] >= '0' && t[0] <= '9' && ws.Count > 1 && k > 0)
+                    {
+                        string b2 = digitsOf(t);
+                        long cv2;
+                        if (b2.Length > 0 && long.TryParse(b2, out cv2)) return cv2;
+                    }
+                }
+            }
+            return -1;
         }
 
         /// <summary>按指定倍数裁剪放大后 OCR，返回只含数字与斜杠的文本。</summary>
