@@ -610,13 +610,28 @@ function isEngineRunning() {
   return st === 'running' || st === 'paused';
 }
 
+let DOCK_APP_STASH = null;
+
 function setDockMode(on) {
   on = !!on;
   DOCK.on = on;
   document.body.classList.toggle('is-dock', on);
   const d = $('dock');
-  if (d) d.hidden = !on;
-  if (on) renderDock();
+  const app = document.querySelector('.app');
+
+  if (on) {
+    // 进小窗：把主界面整块从 DOM 移除 —— 物理上不可能再有元素漏到小窗
+    if (app && app.parentNode) { DOCK_APP_STASH = app; app.parentNode.removeChild(app); }
+    if (d) { d.hidden = false; d.removeAttribute('hidden'); }
+    renderDock();
+  } else {
+    if (DOCK_APP_STASH && !document.querySelector('.app')) {
+      document.body.appendChild(DOCK_APP_STASH);
+      DOCK_APP_STASH = null;
+    }
+    if (d) d.hidden = true;
+    try { renderConsole(); } catch (e) {}
+  }
 }
 
 function renderDockScripts() {
