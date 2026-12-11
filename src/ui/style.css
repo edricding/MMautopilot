@@ -957,3 +957,46 @@ body.is-dock .dock-grip::after {
   transition: background .16s ease, width .16s ease;
 }
 body.is-dock .dock-grip:hover::after { background: var(--violet); width: 64px; }
+/* --- dock flat log --- */
+/* 小窗日志：不要卡片，只有一条可拖拽的分隔线，直接打印在背景上 */
+body.is-dock .dock-log-block {
+  flex: 0 0 var(--dock-log-h, 30%) !important;
+  min-height: 110px; max-height: 50vh;
+  margin: 10px 0 6px !important;
+  padding: 0 !important;
+  border: 0 !important; border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  display: flex; flex-direction: column;
+}
+/* 分隔线 + 拖拽把 */
+body.is-dock .dock-grip {
+  position: relative;
+  height: 14px; margin: 0 0 6px !important; padding: 0 !important;
+  cursor: row-resize; touch-action: none;
+  display: block; background: transparent;
+}
+body.is-dock .dock-grip::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 6px; height: 1px;
+  background: var(--line);
+}
+body.is-dock .dock-grip::after {
+  content: ''; position: absolute; left: 50%; top: 5px; translate: -50% 0;
+  width: 40px; height: 3px; border-radius: 2px; background: transparent;
+  transition: background .16s ease, width .16s ease;
+}
+body.is-dock .dock-grip:hover::after,
+body.is-dock .dock-grip:focus-visible::after { background: var(--violet); width: 64px; }
+body.is-dock .dock-grip:focus-visible { outline: 2px solid var(--violet); outline-offset: -2px; }
+
+body.is-dock .dock-log-head { margin: 0 0 4px !important; padding: 0 !important; }
+body.is-dock .dock-log-head .dock-h2 { font-size: 10px; color: var(--ink-3); }
+body.is-dock .dock-log-meta { font-size: 10px; color: var(--ink-3); }
+body.is-dock .dock-log {
+  background: transparent !important;
+  border: 0 !important; border-radius: 0 !important;
+  padding: 0 !important;
+  flex: 1; min-height: 0; overflow-y: auto;
+  font-size: 10px; line-height: 1.7;
+}
+body.is-dock .dock-log .t { color: #BDB5CE; margin-right: 5px; }
