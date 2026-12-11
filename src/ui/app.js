@@ -853,7 +853,7 @@ function makeSplitter(dragEl, opts) {
     makeSplitter($('dock-grip'), {
       read: function () { return blk.getBoundingClientRect().height; },
       min: 140,
-      max: function () { return Math.round(window.innerHeight * 0.7); },
+      max: function () { return Math.round(window.innerHeight * 0.5); },
       apply: function (h) { blk.style.setProperty('--dock-log-h', h + 'px'); },
       done: function () { localStorage.setItem('dockLogH', String(Math.round(blk.getBoundingClientRect().height))); }
     });

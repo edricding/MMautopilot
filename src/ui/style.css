@@ -934,3 +934,26 @@ body.is-dock {
 }
 /* 日志浮层底边要贴合新的状态栏高度 */
 .logpanel { bottom: 38px !important; }
+/* --- dock hide chrome --- */
+/* 小窗里不要主界面的状态栏、侧栏、标题栏 */
+body.is-dock .statusbar,
+body.is-dock .rail,
+body.is-dock .titlebar { display: none !important; }
+
+/* 小窗日志可拖拽，最大到窗口高度一半 */
+body.is-dock .dock-log-block {
+  flex: 0 0 var(--dock-log-h, 30%) !important;
+  min-height: 120px;
+  max-height: 50vh;
+  display: flex; flex-direction: column;
+}
+body.is-dock .dock-log { flex: 1; min-height: 0; overflow-y: auto; }
+body.is-dock .dock-grip {
+  height: 12px; margin: 4px -12px 2px; cursor: row-resize;
+  display: grid; place-items: center; touch-action: none;
+}
+body.is-dock .dock-grip::after {
+  content: ''; width: 44px; height: 2px; border-radius: 2px; background: var(--line);
+  transition: background .16s ease, width .16s ease;
+}
+body.is-dock .dock-grip:hover::after { background: var(--violet); width: 64px; }
