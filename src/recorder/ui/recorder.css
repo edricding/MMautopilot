@@ -200,3 +200,42 @@ body {
 .rdr-field input:focus { outline: none; border-color: var(--violet); box-shadow: 0 0 0 3px rgba(109, 59, 245, .14); }
 .rdr-modal-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .rdr-modal-actions .btn { height: 38px; font-size: 12.5px; }
+
+/* 保存表单 */
+.rdr-save-card { width: 380px; }
+.rdr-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 12px;
+  margin-bottom: 16px;
+}
+.rdr-form .rdr-col-2 { grid-column: 1 / -1; }
+.rdr-form .rdr-field { margin-bottom: 0; }
+.rdr-form .rdr-field em { font-style: normal; color: var(--ink-3); }
+.rdr-form input, .rdr-form select {
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 12px;
+  width: 100%;
+  box-sizing: border-box;
+  transition: border-color .16s ease, box-shadow .16s ease;
+}
+.rdr-form input[readonly] { background: #FBFAFE; color: var(--ink-2); }
+.rdr-form input:hover, .rdr-form select:hover { border-color: var(--violet-line); }
+.rdr-form input:focus, .rdr-form select:focus {
+  outline: none; border-color: var(--violet); box-shadow: 0 0 0 3px rgba(109,59,245,.14);
+}
+.rdr-dir-row { display: flex; gap: 8px; }
+.rdr-dir-row input { flex: 1; min-width: 0; }
+.rdr-dir-btn { flex: none; height: 34px; padding: 0 12px; font-size: 11.5px; }
+.rdr-select-wrap { position: relative; }
+.rdr-select-wrap select { appearance: none; padding-right: 28px; cursor: pointer; }
+.rdr-chevron {
+  position: absolute; right: 10px; top: 50%; translate: 0 -50%;
+  width: 11px; height: 11px; fill: none; stroke: var(--ink-3);
+  stroke-width: 1.6; stroke-linecap: round; pointer-events: none;
+}

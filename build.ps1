@@ -73,6 +73,7 @@ $recArgs += '/r:"' + (Join-Path $wpf 'WindowsBase.dll') + '"'
 $recArgs += '/r:"' + (Join-Path $fw  'System.Xaml.dll') + '"'
 $recArgs += '/r:"' + (Join-Path $fw  'System.dll') + '"'
 $recArgs += '/r:"' + (Join-Path $fw  'System.Core.dll') + '"'
+$recArgs += '/r:"' + (Join-Path $fw  'System.Web.Extensions.dll') + '"'
 $recArgs += '/r:"' + (Join-Path $lib 'Microsoft.Web.WebView2.Core.dll') + '"'
 $recArgs += '/r:"' + (Join-Path $lib 'Microsoft.Web.WebView2.Wpf.dll') + '"'
 $recArgs += $recSrcs

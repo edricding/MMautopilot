@@ -10,6 +10,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shell;
 using System.Windows.Threading;
+using System.Web.Script.Serialization;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 
@@ -70,6 +71,23 @@ namespace MMRecorder
         private const uint SWP_NOSIZE = 0x0001, SWP_NOMOVE = 0x0002, SWP_NOACTIVATE = 0x0010;
         [DllImport("user32.dll")] private static extern bool ReleaseCapture();
         [DllImport("user32.dll")] private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
+        private struct BROWSEINFO
+        {
+            public IntPtr hwndOwner;
+            public IntPtr pidlRoot;
+            public string pszDisplayName;
+            public string lpszTitle;
+            public uint ulFlags;
+            public IntPtr lpfn;
+            public IntPtr lParam;
+            public int iImage;
+        }
+        [DllImport("shell32.dll", CharSet = CharSet.Auto)]
+        private static extern IntPtr SHBrowseForFolder(ref BROWSEINFO bi);
+        [DllImport("shell32.dll", CharSet = CharSet.Auto)]
+        private static extern bool SHGetPathFromIDList(IntPtr pidl, StringBuilder path);
+
         private const int WM_NCLBUTTONDOWN = 0xA1;
         private const int HTCAPTION = 0x2;
 
@@ -89,6 +107,7 @@ namespace MMRecorder
         private WebView2 _web;
         private GlowWindow _glow;
         private string _hint = "正在查找游戏窗口…";
+        private string _outDir = "";
         private string _toast = "";
         private string _toastKind = "";
         private int _toastSeq;
@@ -281,6 +300,7 @@ namespace MMRecorder
             msg = msg.Trim();
             if (msg.Length > 40) msg = msg.Substring(0, 40);
             LogLine("msg <- " + msg);
+            if (msg == "pickdir") { PickDir(); return; }
             if (msg.StartsWith("save:", StringComparison.Ordinal))
             {
                 SaveScript(msg.Substring(5));
@@ -315,6 +335,7 @@ namespace MMRecorder
                   .Append(",\"ms\":").Append(ms)
                   .Append(",\"count\":").Append(_events.Count)
                   .Append(",\"hint\":\"").Append(Esc(_hint))
+                  .Append("\",\"dir\":\"").Append(Esc(DefaultDir()))
                   .Append("\",\"toast\":\"").Append(_toastSent == _toastSeq ? "" : Esc(_toast))
                   .Append("\",\"toastKind\":\"").Append(Esc(_toastKind)).Append("\",\"log\":[");
                 int start = Math.Max(0, _events.Count - 8);
@@ -477,9 +498,68 @@ namespace MMRecorder
 
         // ================= 保存 =================
 
-        private void SaveScript(string wantedName)
+        /// <summary>选择保存目录（系统文件夹选择框）。</summary>
+        private void PickDir()
         {
+            try
+            {
+                var bi = new BROWSEINFO();
+                bi.hwndOwner = new WindowInteropHelper(this).Handle;
+                bi.lpszTitle = "选择脚本保存位置";
+                bi.ulFlags = 0x0041;                 // RETURNONLYFSDIRS | NEWDIALOGSTYLE
+                IntPtr pidl = SHBrowseForFolder(ref bi);
+                if (pidl == IntPtr.Zero) return;
+                var sb = new StringBuilder(1024);
+                if (SHGetPathFromIDList(pidl, sb))
+                {
+                    _outDir = sb.ToString();
+                    LogLine("pickdir -> " + _outDir);
+                    PushState();
+                }
+            }
+            catch (Exception ex) { LogLine("pickdir failed: " + ex.Message); }
+        }
+
+        private string DefaultDir()
+        {
+            if (!string.IsNullOrEmpty(_outDir) && Directory.Exists(_outDir)) return _outDir;
+            string d = Path.Combine(Program.AppDir, "scripts");
+            try { Directory.CreateDirectory(d); } catch { }
+            return d;
+        }
+
+        private void SaveScript(string payload)
+        {
+            // payload 是 JSON：{file,name,type,author,desc,minutes,dir}
+            string wantedName = "";
+            string dispName = "", type = "自定义", author = "录制", desc = "", dir = "";
+            int minutes = 5;
+            try
+            {
+                if (!string.IsNullOrEmpty(payload) && payload.TrimStart().StartsWith("{"))
+                {
+                    var ser = new JavaScriptSerializer();
+                    var d = ser.Deserialize<Dictionary<string, object>>(payload);
+                    if (d != null)
+                    {
+                        if (d.ContainsKey("file")) wantedName = Convert.ToString(d["file"]);
+                        if (d.ContainsKey("name")) dispName = Convert.ToString(d["name"]);
+                        if (d.ContainsKey("type")) type = Convert.ToString(d["type"]);
+                        if (d.ContainsKey("author")) author = Convert.ToString(d["author"]);
+                        if (d.ContainsKey("desc")) desc = Convert.ToString(d["desc"]);
+                        if (d.ContainsKey("dir")) dir = Convert.ToString(d["dir"]);
+                        int m0;
+                        if (d.ContainsKey("minutes") && int.TryParse(Convert.ToString(d["minutes"]), out m0)) minutes = m0;
+                    }
+                }
+                else wantedName = payload;
+            }
+            catch { wantedName = payload; }
+
+            if (!string.IsNullOrEmpty(dir)) _outDir = dir;
             wantedName = SanitizeName(wantedName);
+            if (string.IsNullOrEmpty(dispName)) dispName = wantedName;
+            if (minutes < 1) minutes = 1; if (minutes > 600) minutes = 600;
             LogLine("save: events=" + _events.Count);
             if (_events.Count == 0)
             {
@@ -490,7 +570,7 @@ namespace MMRecorder
             }
             try
             {
-                int steps = Save(wantedName);
+                int steps = Save(wantedName, dispName, type, author, desc, minutes);
                 _hint = "已保存 " + steps + " 步：" + _lastFile;
                 SetToast("已保存 " + steps + " 步：" + _lastFile + "（在 scripts 文件夹）", "ok");
                 LogLine("save ok: " + _lastFile + " steps=" + steps);
@@ -524,7 +604,7 @@ namespace MMRecorder
             return name;
         }
 
-        private int Save(string wantedName)
+        private int Save(string wantedName, string dispName, string type, string author, string desc, int minutes)
         {
             var steps = new List<string>();
             int lastT = 0;
@@ -577,7 +657,7 @@ namespace MMRecorder
                 i++;
             }
 
-            string dir = Path.Combine(Program.AppDir, "scripts");
+            string dir = DefaultDir();
             Directory.CreateDirectory(dir);
             string stamp = DateTime.Now.ToString("yyyyMMddHHmmss");
             string id = "user-" + stamp;
@@ -594,16 +674,23 @@ namespace MMRecorder
                 + "  \"format\": \"mmap\",\n"
                 + "  \"version\": 1,\n"
                 + "  \"id\": \"" + id + "\",\n"
-                + "  \"name\": \"" + (string.IsNullOrEmpty(wantedName) ? ("自定义脚本 · " + DateTime.Now.ToString("MM-dd HH:mm")) : wantedName) + "\",\n"
-                + "  \"type\": \"自定义\",\n"
-                + "  \"author\": \"MMRecorder\",\n"
-                + "  \"description\": \"由 MMRecorder 录制生成，共 " + steps.Count + " 步。\",\n"
-                + "  \"estMinutes\": 5,\n"
+                + "  \"name\": \"" + J(dispName) + "\",\n"
+                + "  \"type\": \"" + J(type) + "\",\n"
+                + "  \"author\": \"" + J(author) + "\",\n"
+                + "  \"description\": \"" + J(string.IsNullOrEmpty(desc) ? ("由 MMRecorder 录制生成，共 " + steps.Count + " 步。") : desc) + "\",\n"
+                + "  \"estMinutes\": " + minutes + ",\n"
                 + "  \"loop\": { \"times\": 1, \"intervalSec\": 5, \"onError\": \"retry\", \"retry\": 1 },\n"
                 + "  \"steps\": [\n    " + string.Join(",\n    ", steps.ToArray()) + "\n  ]\n"
                 + "}\n";
             File.WriteAllText(Path.Combine(dir, _lastFile), json, new UTF8Encoding(false));
+            _outDir = dir;
             return steps.Count;
+        }
+
+        private static string J(string v)
+        {
+            if (string.IsNullOrEmpty(v)) return "";
+            return v.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "").Replace("\n", " ");
         }
 
         private static void AddWait(List<string> steps, int ms)

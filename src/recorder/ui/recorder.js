@@ -1,16 +1,13 @@
-/* MMRecorder 前端：只负责渲染状态 + 把按钮事件发给 C# */
+/* MMRecorder 前端：状态渲染 + 保存表单 + toast + 启动 loading */
 (function () {
   'use strict';
 
   var wv = window.chrome && window.chrome.webview ? window.chrome.webview : null;
 
-  function post(msg) {
-    try { if (wv) wv.postMessage(msg); } catch (e) { }
-  }
-
+  function post(msg) { try { if (wv) wv.postMessage(msg); } catch (e) { } }
   function $(id) { return document.getElementById(id); }
 
-  // ---------- 启动 loading：与 MMautopilot 同款 LOADING 乱码收敛 ----------
+  // ---------- 启动 loading ----------
   var bootText = $('boot-text');
   var target = 'LOADING';
   var glyphs = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#%&*+=<>/';
@@ -25,73 +22,11 @@
     }
     if (bootText) bootText.textContent = s + ' █';
   }, 70);
-  // 最多 1.2 秒收起（本地页面加载很快，只是给一个仪式感）
   setTimeout(function () {
     clearInterval(timer);
     var boot = $('boot');
     if (boot) boot.classList.add('is-off');
   }, 1100);
-
-  // ---------- 交互 ----------
-  document.querySelectorAll('[data-cmd]').forEach(function (b) {
-    b.addEventListener('click', function () { post(b.dataset.cmd); });
-  });
-
-  var toggle = $('toggle');
-  if (toggle) toggle.addEventListener('click', function () { post('toggle'); });
-
-  // ---------- 保存命名弹窗 ----------
-  var pendingName = '';
-  function defaultName() {
-    var d = new Date();
-    var p = function (n) { return String(n).padStart(2, '0'); };
-    return '自定义脚本 ' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
-  }
-  function openNameModal() {
-    var m = $('name-modal'), inp = $('name-input');
-    if (!m || !inp) return;
-    inp.value = defaultName();
-    m.hidden = false;
-    setTimeout(function () { try { inp.focus(); inp.select(); } catch (e) {} }, 30);
-  }
-  function closeNameModal() {
-    var m = $('name-modal');
-    if (m) m.hidden = true;
-  }
-
-  var save = $('save');
-  if (save) save.addEventListener('click', function () { openNameModal(); });
-
-  var ok = $('name-ok');
-  if (ok) ok.addEventListener('click', function () {
-    var inp = $('name-input');
-    var name = (inp && inp.value ? inp.value : '').trim();
-    if (!name) { if (inp) inp.focus(); return; }
-    closeNameModal();
-    post('save:' + name);
-  });
-
-  var cancel = $('name-cancel');
-  if (cancel) cancel.addEventListener('click', function () { closeNameModal(); });
-
-  document.addEventListener('keydown', function (e) {
-    var m = $('name-modal');
-    if (!m || m.hidden) return;
-    if (e.key === 'Escape') { e.preventDefault(); closeNameModal(); }
-    if (e.key === 'Enter') { e.preventDefault(); if (ok) ok.click(); }
-  });
-
-  var bar = $('titlebar');
-  if (bar) bar.addEventListener('mousedown', function (e) {
-    if (e.target.closest('button')) return;
-    post('drag');
-  });
-
-  // 键盘：F9 / F10 也走同一条指令（防止全局热键被别的窗口抢走）
-  document.addEventListener('keydown', function (e) {
-    if (e.key === 'F9') { e.preventDefault(); post('toggle'); }
-    if (e.key === 'F10') { e.preventDefault(); post('toggle'); }
-  });
 
   // ---------- toast ----------
   var toastTimer = null;
@@ -105,9 +40,107 @@
     if (text) toastTimer = setTimeout(function () { t.hidden = true; }, 4000);
   }
 
+  // ---------- 窗口按钮 / 拖拽 ----------
+  document.querySelectorAll('[data-cmd]').forEach(function (b) {
+    b.addEventListener('click', function () { post(b.dataset.cmd); });
+  });
+  var bar = $('titlebar');
+  if (bar) bar.addEventListener('mousedown', function (e) {
+    if (e.target.closest('button')) return;
+    post('drag');
+  });
+
+  // ---------- 录制开关 ----------
+  var toggle = $('toggle');
+  if (toggle) toggle.addEventListener('click', function () { post('toggle'); });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'F9' || e.key === 'F10') {
+      var m = $('name-modal');
+      if (m && !m.hidden) return;
+      e.preventDefault();
+      post('toggle');
+    }
+  });
+
+  // ---------- 保存表单 ----------
+  var curDir = '';
+
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function defaultName() {
+    var d = new Date();
+    return '自定义脚本 ' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+
+  function openSaveForm() {
+    var m = $('name-modal');
+    if (!m) return;
+    var nm = defaultName();
+    var file = $('f-file'), name = $('f-name'), desc = $('f-desc'),
+        type = $('f-type'), author = $('f-author'), min = $('f-min'), dir = $('f-dir');
+    if (file) file.value = nm.replace(/:/g, '-');
+    if (name) name.value = nm;
+    if (desc) desc.value = '';
+    if (type) type.value = '自定义';
+    if (author && !author.value) author.value = '录制';
+    if (min) min.value = 5;
+    if (dir) dir.value = curDir || '';
+    m.hidden = false;
+    setTimeout(function () { try { if (file) file.focus(); } catch (e) { } }, 30);
+  }
+
+  function closeSaveForm() {
+    var m = $('name-modal');
+    if (m) m.hidden = true;
+  }
+
+  var saveBtn = $('save');
+  if (saveBtn) saveBtn.addEventListener('click', function () { openSaveForm(); });
+
+  var pick = $('f-pickdir');
+  if (pick) pick.addEventListener('click', function () { post('pickdir'); });
+
+  var ok = $('name-ok');
+  if (ok) ok.addEventListener('click', function () {
+    var fileEl = $('f-file');
+    var file = (fileEl && fileEl.value ? fileEl.value : '').trim();
+    if (!file) { if (fileEl) fileEl.focus(); return; }
+    var parts = {
+      file: file,
+      name: (($('f-name') && $('f-name').value) || file).trim(),
+      type: ($('f-type') && $('f-type').value) || '自定义',
+      author: (($('f-author') && $('f-author').value) || '').trim(),
+      desc: (($('f-desc') && $('f-desc').value) || '').trim(),
+      minutes: ($('f-min') && $('f-min').value) || '5',
+      dir: (($('f-dir') && $('f-dir').value) || '').trim()
+    };
+    closeSaveForm();
+    post('save:' + JSON.stringify(parts));
+  });
+
+  var cancel = $('name-cancel');
+  if (cancel) cancel.addEventListener('click', function () { closeSaveForm(); });
+
+  document.addEventListener('keydown', function (e) {
+    var m = $('name-modal');
+    if (!m || m.hidden) return;
+    if (e.key === 'Escape') { e.preventDefault(); closeSaveForm(); }
+    if (e.key === 'Enter' && e.target && e.target.tagName === 'INPUT' && e.target.id !== 'f-dir') {
+      e.preventDefault();
+      if (ok) ok.click();
+    }
+  });
+
   // ---------- 状态渲染 ----------
   function render(st) {
     if (!st || st.t !== 'state') return;
+
+    if (typeof st.dir === 'string' && st.dir) {
+      curDir = st.dir;
+      var dirEl = $('f-dir');
+      var modal = $('name-modal');
+      if (dirEl && modal && !modal.hidden) dirEl.value = st.dir;
+    }
 
     var status = document.querySelector('.rdr-status');
     if (status) status.classList.toggle('is-recording', !!st.recording);
@@ -121,7 +154,7 @@
     var t = $('timer');
     if (t) {
       var secs = Math.floor((st.ms || 0) / 1000);
-      t.textContent = String(Math.floor(secs / 60)).padStart(2, '0') + ':' + String(secs % 60).padStart(2, '0');
+      t.textContent = pad(Math.floor(secs / 60)) + ':' + pad(secs % 60);
     }
 
     var c = $('count');
@@ -142,9 +175,7 @@
     if (st.toast) showToast(st.toast, st.toastKind);
 
     var lines = $('lines');
-    if (lines && st.log) {
-      lines.textContent = st.log.length ? st.log.join('\n') : '还没有记录';
-    }
+    if (lines && st.log) lines.textContent = st.log.length ? st.log.join('\n') : '还没有记录';
   }
 
   if (wv) wv.addEventListener('message', function (ev) { render(ev.data); });

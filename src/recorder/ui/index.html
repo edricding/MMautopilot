@@ -59,13 +59,60 @@
   <div class="rdr-toast" id="toast" hidden></div>
 
   <div class="rdr-modal" id="name-modal" hidden>
-    <div class="rdr-modal-card" role="dialog" aria-modal="true" aria-labelledby="name-title">
+    <div class="rdr-modal-card rdr-save-card" role="dialog" aria-modal="true" aria-labelledby="name-title">
       <h2 id="name-title">保存脚本</h2>
-      <p class="rdr-modal-desc">输入脚本名称，保存到 scripts 文件夹。</p>
-      <label class="rdr-field">
-        <span>文件名</span>
-        <input id="name-input" type="text" maxlength="60" autocomplete="off" spellcheck="false">
-      </label>
+      <p class="rdr-modal-desc">填写脚本信息，保存为 .mmap 文件。</p>
+
+      <div class="rdr-form">
+        <label class="rdr-field rdr-col-2">
+          <span>保存位置</span>
+          <div class="rdr-dir-row">
+            <input id="f-dir" type="text" readonly>
+            <button class="btn btn-soft rdr-dir-btn" id="f-pickdir" type="button">选择文件夹</button>
+          </div>
+        </label>
+
+        <label class="rdr-field">
+          <span>文件名 <em>（不含扩展名）</em></span>
+          <input id="f-file" type="text" maxlength="60" autocomplete="off" spellcheck="false">
+        </label>
+
+        <label class="rdr-field">
+          <span>显示名称</span>
+          <input id="f-name" type="text" maxlength="60" autocomplete="off" spellcheck="false">
+        </label>
+
+        <label class="rdr-field">
+          <span>类型</span>
+          <div class="rdr-select-wrap">
+            <select id="f-type">
+              <option value="生活技能">生活技能</option>
+              <option value="日常">日常</option>
+              <option value="战斗">战斗</option>
+              <option value="采集">采集</option>
+              <option value="挂机">挂机</option>
+              <option value="自定义" selected>自定义</option>
+            </select>
+            <svg class="rdr-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5L6 7.5L9 4.5"/></svg>
+          </div>
+        </label>
+
+        <label class="rdr-field">
+          <span>作者</span>
+          <input id="f-author" type="text" maxlength="30" autocomplete="off" spellcheck="false" value="录制">
+        </label>
+
+        <label class="rdr-field rdr-col-2">
+          <span>描述</span>
+          <input id="f-desc" type="text" maxlength="120" autocomplete="off" spellcheck="false">
+        </label>
+
+        <label class="rdr-field">
+          <span>预计耗时（分钟）</span>
+          <input id="f-min" type="number" min="1" max="600" value="5">
+        </label>
+      </div>
+
       <div class="rdr-modal-actions">
         <button class="btn btn-soft" id="name-cancel" type="button">取消</button>
         <button class="btn btn-primary" id="name-ok" type="button">保存</button>
