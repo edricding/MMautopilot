@@ -311,8 +311,8 @@ if (el.startBtn) {
     if (isEngineRunning()) { post('stop'); return; }
     post('start:dungeon-farm');
   });
-  el.pauseBtn.addEventListener('click', () => post('pause'));
-  el.stopBtn.addEventListener('click', () => post('stop'));
+  if (el.pauseBtn) el.pauseBtn.addEventListener('click', () => post('pause'));
+  if (el.stopBtn) el.stopBtn.addEventListener('click', () => post('stop'));
 }
 
 /* ================= 脚本库 ================= */
