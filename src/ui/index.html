@@ -426,26 +426,12 @@
       <!-- ================= 状态栏 ================= -->
         
 
-  <section class="logpanel is-off" id="logpanel" aria-label="运行日志" aria-hidden="true" hidden>
-    <div class="logpanel-grip" id="logpanel-grip" role="separator" aria-orientation="horizontal"
-         aria-label="拖拉调整日志高度" tabindex="0"></div>
-    <header class="logpanel-head">
-      <span class="logpanel-title">运行日志</span>
-      <span class="logpanel-count" id="logpanel-count">0</span>
-      <div class="logpanel-tools">
-        <button class="logpanel-btn" id="logpanel-clear" type="button" title="清空日志">清空</button>
-        <button class="logpanel-btn logpanel-close" id="logpanel-close" type="button" title="关闭日志" aria-label="关闭日志">
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>
-        </button>
-      </div>
-    </header>
-    <div class="logpanel-body" id="logpanel-body" role="log" aria-live="polite"></div>
-  </section>
+
 
   <footer class="statusbar">
       <div class="sb-left">
-        <span class="sb-item" id="sb-service"><i class="sb-dot" id="sb-service-dot"></i><span id="sb-service-text">本地服务 就绪</span></span>
-        <span class="sb-item" id="sb-binding"><i class="sb-dot" id="sb-binding-dot"></i><span id="sb-binding-text">未绑定</span></span>
+        <span class="sb-item" id="sb-service" title="监听服务状态"><i class="sb-dot" id="sb-service-dot"></i><span id="sb-service-text">监听服务</span></span>
+        <span class="sb-item" id="sb-binding"><span id="sb-binding-text">未绑定窗口</span></span>
         <span class="sb-item sb-quiet" id="sb-token">TOKEN —</span>
         <span class="sb-item sb-quiet" id="sb-scripts">脚本 0</span>
       </div>
@@ -460,6 +446,14 @@
     </footer>
 
 
+  <section class="logpanel is-off" id="logpanel" aria-label="运行日志" aria-hidden="true" hidden>
+    <div class="logpanel-grip" id="logpanel-grip" role="separator" aria-orientation="horizontal"
+         aria-label="拖拉调整日志高度" tabindex="0"></div>
+    <header class="logpanel-head">
+      <span class="logpanel-title">运行日志</span>
+    </header>
+    <div class="logpanel-body" id="logpanel-body" role="log" aria-live="polite"></div>
+  </section>
     </main>
   </div>
 

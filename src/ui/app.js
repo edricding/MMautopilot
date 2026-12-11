@@ -880,7 +880,7 @@ function renderStatusbarBinding() {
   if (svcDot && svcTxt) {
     const on = !!api.port;
     svcDot.className = 'sb-dot' + (on ? ' is-on' : '');
-    svcTxt.textContent = on ? '本地服务 就绪' : '本地服务 未启动';
+    svcTxt.textContent = '监听服务';
   }
   if (bindDot && bindTxt) {
     const bound = !!S.bound;

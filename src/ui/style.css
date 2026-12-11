@@ -791,3 +791,29 @@ body.is-dock {
 .logpanel-grip { top: -6px; }
 .logpanel-head { padding: 0 14px; height: 36px; }
 .logpanel-body { padding: 8px 16px 14px; }
+/* --- logpanel align --- */
+/* 日志卡片放进 .main 内，宽度与上方卡片一致；间距与卡片间距一致 */
+.logpanel {
+  flex: none !important;
+  margin: 14px 0 10px !important;      /* .main 已有 20px 左右内边距 */
+  border: 1px solid var(--line-soft) !important;
+  border-radius: var(--r-card) !important;
+  box-shadow: var(--shadow) !important;
+  background: var(--card) !important;
+  overflow: hidden;
+  height: var(--logpanel-h, 240px);
+  display: flex; flex-direction: column; position: relative;
+}
+.logpanel[hidden] { display: none !important; }
+.logpanel-grip { top: -6px; }
+.logpanel-head { height: 36px; padding: 0 14px; border-bottom: 1px solid var(--line-soft); }
+.logpanel-body { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 16px 12px; }
+
+/* 状态栏：不要 hover 效果；就绪绿点 / 未就绪红点 */
+.statusbar .sb-item, .statusbar .sb-log-btn { cursor: default; }
+.sb-log-btn { cursor: pointer !important; }
+.sb-log-btn:hover { background: transparent !important; color: var(--ink-3) !important; }
+.sb-log-btn:focus-visible { outline: 2px solid var(--violet); outline-offset: 1px; }
+.sb-dot { background: var(--red); }
+.sb-dot.is-on { background: var(--green); box-shadow: 0 0 0 3px rgba(14,155,108,.14); }
+.sb-dot.is-warn { background: var(--red); box-shadow: none; }
