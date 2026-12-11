@@ -1024,3 +1024,59 @@ html body.is-dock .scripts-card {
   display: none !important;
   visibility: hidden !important;
 }
+/* --- themed scrollbar --- */
+/* 统一淡紫主题滚动条：无箭头、无原生样式、圆角细条 */
+.dock-scripts::-webkit-scrollbar,
+.dock-log::-webkit-scrollbar,
+.logpanel-body::-webkit-scrollbar,
+.console-body::-webkit-scrollbar,
+.win-list::-webkit-scrollbar,
+.script-list::-webkit-scrollbar,
+.queue-list::-webkit-scrollbar {
+  width: 8px; height: 8px;
+}
+.dock-scripts::-webkit-scrollbar-button,
+.dock-log::-webkit-scrollbar-button,
+.logpanel-body::-webkit-scrollbar-button,
+.console-body::-webkit-scrollbar-button,
+.win-list::-webkit-scrollbar-button,
+.script-list::-webkit-scrollbar-button,
+.queue-list::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+.dock-scripts::-webkit-scrollbar-track,
+.dock-log::-webkit-scrollbar-track,
+.logpanel-body::-webkit-scrollbar-track,
+.console-body::-webkit-scrollbar-track,
+.win-list::-webkit-scrollbar-track,
+.script-list::-webkit-scrollbar-track,
+.queue-list::-webkit-scrollbar-track { background: transparent; }
+.dock-scripts::-webkit-scrollbar-thumb,
+.dock-log::-webkit-scrollbar-thumb,
+.logpanel-body::-webkit-scrollbar-thumb,
+.console-body::-webkit-scrollbar-thumb,
+.win-list::-webkit-scrollbar-thumb,
+.script-list::-webkit-scrollbar-thumb,
+.queue-list::-webkit-scrollbar-thumb {
+  background: var(--violet-soft);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  border-radius: 99px;
+}
+.dock-scripts::-webkit-scrollbar-thumb:hover,
+.dock-log::-webkit-scrollbar-thumb:hover,
+.logpanel-body::-webkit-scrollbar-thumb:hover,
+.console-body::-webkit-scrollbar-thumb:hover,
+.win-list::-webkit-scrollbar-thumb:hover,
+.script-list::-webkit-scrollbar-thumb:hover,
+.queue-list::-webkit-scrollbar-thumb:hover { background: #D9CBFB; background-clip: padding-box; }
+
+/* --- dock log spacing v2 --- */
+body.is-dock .dock-log-meta { display: none !important; }
+body.is-dock .dock-log-block {
+  margin: 16px 0 6px !important;
+  padding: 0 !important;
+  flex-basis: var(--dock-log-h, 26%) !important;
+}
+body.is-dock .dock-grip { height: 12px; margin: 0 0 2px !important; }
+body.is-dock .dock-grip::before { top: 6px; }
+body.is-dock .dock-log-head { margin: 4px 0 6px !important; }
+body.is-dock .dock-log-head .dock-h2 { font-size: 10px; letter-spacing: .04em; }
