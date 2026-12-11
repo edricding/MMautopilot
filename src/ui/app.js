@@ -265,7 +265,7 @@ function onStatus(d) {
   if (el.navScripts) el.navScripts.disabled = !S.unlocked;
   if (el.gotoScripts) el.gotoScripts.disabled = !S.unlocked;
   if (el.calBtn) el.calBtn.disabled = !S.bound || S.scanning;
-  if (firstStatus) { firstStatus = false; hideBoot(450); }
+  if (firstStatus) { firstStatus = false; hideBoot(450); try { post('ready'); } catch (e) {} }
   else if (bootPending) { hideBoot(0); }   /* 任何一次状态回来 = 当前操作完成 */
   wasScanning = S.scanning;
   el.scanBtn.disabled = S.scanning;

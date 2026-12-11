@@ -64,6 +64,7 @@ namespace HermesLite
                     L("DISPATCHER " + e.Exception);
                     e.Handled = true;
                 };
+                SplashWindow.ShowSplash();
                 app.Run(new MainWindow());
             }
             catch (Exception ex) { L("FATAL " + ex); }
@@ -73,6 +74,135 @@ namespace HermesLite
     // =====================================================================
     //  主窗口：无边框 + 圆角 + 1px 紫色描边，内容全部交给 WebView2
     // =====================================================================
+    /// <summary>
+    /// 独立置顶启动遮罩窗口：在 MainWindow 之前显示。
+    /// 不用叠在 WebView2 上，因为 WebView2 是 HWND 控件，WPF 元素盖不住它。
+    /// </summary>
+    public class SplashWindow : Window
+    {
+        private static SplashWindow _inst;
+        private System.Windows.Controls.TextBlock _text;
+        private System.Windows.Threading.DispatcherTimer _timer;
+        private bool _closing;
+
+        private const string Target = "LOADING";
+        private const string Glyphs = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#%&*+=<>/";
+
+        public static void ShowSplash()
+        {
+            try
+            {
+                if (_inst != null) return;
+                _inst = new SplashWindow();
+                _inst.Show();
+            }
+            catch { }
+        }
+
+        public static void CloseSplash()
+        {
+            try
+            {
+                if (_inst == null) return;
+                var w = _inst;
+                if (!w.Dispatcher.CheckAccess())
+                {
+                    w.Dispatcher.BeginInvoke(new Action(delegate { CloseSplash(); }));
+                    return;
+                }
+                _inst = null;
+                w.FadeOutAndClose();
+            }
+            catch { }
+        }
+
+        public SplashWindow()
+        {
+            WindowStyle = WindowStyle.None;
+            ResizeMode = ResizeMode.NoResize;
+            WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            ShowInTaskbar = false;
+            Topmost = true;
+            Width = 380;
+            Height = 150;
+            Background = new SolidColorBrush(Color.FromRgb(0xF7, 0xF5, 0xFC));
+            try
+            {
+                string ico = Path.Combine(Path.GetDirectoryName(System.Reflection.Assembly.GetExecutingAssembly().Location), "app.ico");
+                if (File.Exists(ico)) Icon = BitmapFrame.Create(new Uri(ico, UriKind.Absolute));
+            }
+            catch { }
+
+            var sp = new System.Windows.Controls.StackPanel();
+            sp.HorizontalAlignment = HorizontalAlignment.Center;
+            sp.VerticalAlignment = VerticalAlignment.Center;
+
+            _text = new System.Windows.Controls.TextBlock();
+            _text.FontFamily = new FontFamily("Consolas");
+            _text.FontSize = 22;
+            _text.FontWeight = System.Windows.FontWeights.SemiBold;
+            _text.Foreground = new SolidColorBrush(Color.FromRgb(0x6D, 0x3B, 0xF5));
+            _text.TextAlignment = TextAlignment.Center;
+            _text.Text = "░LOADING █";
+
+            var sub = new System.Windows.Controls.TextBlock();
+            sub.Text = "正在载入界面";
+            sub.FontSize = 11;
+            sub.Margin = new Thickness(0, 10, 0, 0);
+            sub.HorizontalAlignment = HorizontalAlignment.Center;
+            sub.Foreground = new SolidColorBrush(Color.FromRgb(0x9A, 0x92, 0xB0));
+
+            sp.Children.Add(_text);
+            sp.Children.Add(sub);
+
+            var border = new System.Windows.Controls.Border();
+            border.BorderBrush = new SolidColorBrush(Color.FromRgb(0xE9, 0xE4, 0xF6));
+            border.BorderThickness = new Thickness(1);
+            border.Child = sp;
+            Content = border;
+
+            int step = 0;
+            var rnd = new Random(20260908);
+            _timer = new System.Windows.Threading.DispatcherTimer();
+            _timer.Interval = TimeSpan.FromMilliseconds(70);
+            _timer.Tick += delegate
+            {
+                if (_closing) return;
+                step++;
+                int reveal = step / 2;
+                if (reveal > Target.Length) reveal = Target.Length;
+                var sb = new StringBuilder();
+                for (int i = 0; i < Target.Length; i++)
+                {
+                    if (i < reveal) sb.Append(Target[i]);
+                    else sb.Append(Glyphs[rnd.Next(Glyphs.Length)]);
+                }
+                sb.Append(" █");
+                _text.Text = sb.ToString();
+            };
+            _timer.Start();
+
+            var guard = new System.Windows.Threading.DispatcherTimer();
+            guard.Interval = TimeSpan.FromSeconds(10);
+            guard.Tick += delegate { guard.Stop(); CloseSplash(); };
+            guard.Start();
+        }
+
+        private void FadeOutAndClose()
+        {
+            if (_closing) return;
+            _closing = true;
+            try { if (_timer != null) _timer.Stop(); } catch { }
+            try
+            {
+                var fade = new System.Windows.Media.Animation.DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(260));
+                fade.Completed += delegate { try { Close(); } catch { } };
+                BeginAnimation(System.Windows.UIElement.OpacityProperty, fade);
+            }
+            catch { try { Close(); } catch { } }
+        }
+    }
+
     public class MainWindow : Window
     {
         private WebView2 _web;
@@ -152,6 +282,20 @@ namespace HermesLite
 
             Loaded += OnLoaded;
             if (Program.CornerRadius > 0) SizeChanged += delegate { ApplyRoundRegion(); };
+        }
+
+        /// <summary>导航完成后再等 350ms（首帧绘制），关闭启动遮罩。</summary>
+        private void CloseSplashAfterLoad(object sender, Microsoft.Web.WebView2.Core.CoreWebView2NavigationCompletedEventArgs e)
+        {
+            var t = new System.Windows.Threading.DispatcherTimer();
+            t.Interval = TimeSpan.FromMilliseconds(350);
+            t.Tick += delegate
+            {
+                t.Stop();
+                try { SplashWindow.CloseSplash(); } catch { }
+                try { FinishSplash(); } catch { }
+            };
+            t.Start();
         }
 
         private const string SplashTarget = "LOADING";
@@ -473,7 +617,6 @@ namespace HermesLite
         private int _tickCount;
         private volatile bool _heavyRunning;
         private volatile bool _verified;
-        private bool _splashNotified;     // 本次校验是否完全通过
         private volatile bool _busy;
         private volatile string _busyLabel = "";
         private volatile string _verifyState = "idle";   // idle / running / ok / fail
@@ -554,6 +697,7 @@ namespace HermesLite
                     case "pause": PauseScript(); break;
                     case "resume": PauseScript(); break;
                     case "stop": StopScript(); break;
+                    case "ready": Log("页面就绪"); try { SplashWindow.CloseSplash(); _win.FinishSplash(); } catch { } break; break;
                     case "status": PushStatus(); break;
                     case "import": ImportScripts(); break;
                     case "folder": ScriptStore.OpenFolder(); Log("已打开脚本库文件夹"); break;
@@ -1685,7 +1829,7 @@ namespace HermesLite
 
         public void PushStatus()
         {
-            try { if (!_splashNotified) { _splashNotified = true; _win.FinishSplash(); } } catch { }
+            try { SplashWindow.CloseSplash(); } catch { }
             if (!_win.Dispatcher.CheckAccess())
             {
                 OnUi(delegate { PushStatus(); });
