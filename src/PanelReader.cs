@@ -287,7 +287,9 @@ namespace HermesLite
         }
 
         /// <summary>把区域里「白色粗体数字」按字形切分并识别，返回数字串（失败返回空串）。</summary>
-        private static string ReadWhiteDigits(Bitmap bmp, Rectangle area)
+        private static string ReadWhiteDigits(Bitmap bmp, Rectangle area) { return ReadWhiteDigits(bmp, area, 0); }
+
+        private static string ReadWhiteDigits(Bitmap bmp, Rectangle area, int iconHintY)
         {
             var dict = PanelDigits;
             if (dict.Count == 0) return "";
@@ -342,6 +344,10 @@ namespace HermesLite
                 int gw = x2 - x1 + 1, gh = y2 - y1 + 1;
                 if (gh < minH || gw > maxW) continue;      // 逗号/斜杠/杂质
 
+                // 纵向过滤：数值行在图标中心的 -46..+2 区间，倒计时/描述行一律不要
+                double cy = area.Y + (y1 + y2) / 2.0;
+                if (iconHintY > 0 && Math.Abs(cy - iconHintY) > 30) continue;
+
                 using (var gb = new Bitmap(gw, gh, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
                 {
                     for (int y = 0; y < gh; y++)
@@ -384,34 +390,40 @@ namespace HermesLite
             if (x2 - x1 < 30) return -1;
             Rectangle band = new Rectangle(x1, y1, x2 - x1, y2 - y1);
 
+            // 字模读数（确定性，先算出来备用）
+            long tplVal = -1;
+            {
+                int tx1 = Math.Max(0, icon.X + 440);
+                int tx2 = Math.Min(bmp.Width, Math.Min(limitX, icon.X + 700));
+                int ty1 = Math.Max(0, icon.Y - 42);
+                int ty2 = Math.Min(bmp.Height, icon.Y + 2);
+                if (tx2 - tx1 >= 20)
+                {
+                    string wd = ReadWhiteDigits(bmp, new Rectangle(tx1, ty1, tx2 - tx1, ty2 - ty1), icon.Y);
+                    if (wd.Length > 0 && wd.Length <= 12) long.TryParse(wd, out tplVal);
+                }
+            }
+
             int[] scales = new int[] { 4, 3, 6 };
             for (int i = 0; i < scales.Length; i++)
             {
                 string text = OcrAreaTextScale(bmp, band, scales[i]);
                 string d = digitsOf(text);
-                if (d.Length > 0 && d.Length <= 12)
-                {
-                    long v;
-                    if (long.TryParse(d, out v)) return v;
-                }
-            }
+                if (d.Length == 0 || d.Length > 12) continue;
+                long v;
+                if (!long.TryParse(d, out v)) continue;
 
-            // 字模兜底（OCR 读不出时）
-            {
-                int tx1 = Math.Max(0, icon.X + 440);
-                int tx2 = Math.Min(bmp.Width, Math.Min(limitX, icon.X + 700));
-                int ty1 = Math.Max(0, icon.Y - 44);
-                int ty2 = Math.Min(bmp.Height, icon.Y + 8);
-                if (tx2 - tx1 >= 20)
+                if (tplVal >= 0)
                 {
-                    string wd = ReadWhiteDigits(bmp, new Rectangle(tx1, ty1, tx2 - tx1, ty2 - ty1));
-                    if (wd.Length > 0 && wd.Length <= 12)
-                    {
-                        long wv;
-                        if (long.TryParse(wd, out wv)) return wv;
-                    }
+                    // 两路一致才采信（避免多读/漏读一位）
+                    if (v == tplVal) return v;
+                    continue;
                 }
+                return v;      // 没有字模结果时退回 OCR
             }
+            if (tplVal >= 0) return tplVal;
+            return -1;
+
             return -1;
         }
 
@@ -423,8 +435,8 @@ namespace HermesLite
             // 数值文字在图标中心略偏上
             int x1 = Math.Max(0, icon.X + 528);
             int x2 = Math.Min(bmp.Width, Math.Min(limitX, icon.X + 628));
-            int y1 = Math.Max(0, icon.Y - 44);
-            int y2 = Math.Min(bmp.Height, icon.Y + 6);
+            int y1 = Math.Max(0, icon.Y - 42);
+            int y2 = Math.Min(bmp.Height, icon.Y + 2);    // 下边界收紧：倒计时那行不能进来
             if (x2 - x1 < 30) return false;
             Rectangle band = new Rectangle(x1, y1, x2 - x1, y2 - y1);
 
@@ -435,15 +447,15 @@ namespace HermesLite
             Rectangle[] bands = new Rectangle[]
             {
                 band,
-                new Rectangle(Math.Min(Math.Max(0, bmp.Width - 40), icon.X + 505), icon.Y - 44, 120, 52),
-                new Rectangle(Math.Min(Math.Max(0, bmp.Width - 40), icon.X + 545), icon.Y - 44, 80, 52),
+                new Rectangle(Math.Min(Math.Max(0, bmp.Width - 40), icon.X + 505), icon.Y - 42, 120, 44),
+                new Rectangle(Math.Min(Math.Max(0, bmp.Width - 40), icon.X + 545), icon.Y - 42, 80, 44),
             };
             for (int bi = 0; bi < bands.Length; bi++)
             {
                 Rectangle bb = bands[bi];
                 bb.Intersect(new Rectangle(0, 0, bmp.Width, bmp.Height));
                 if (bb.Width < 20 || bb.Height < 12) continue;
-                string num = ReadWhiteDigits(bmp, bb);
+                string num = ReadWhiteDigits(bmp, bb, icon.Y);
                 if (num.Length == 0 || num.Length > 3) continue;
                 long nv;
                 if (!long.TryParse(num, out nv)) continue;
@@ -549,7 +561,7 @@ namespace HermesLite
                 OcrWord w = words[i];
                 if (w.X <= icon.X) continue;
                 if (w.X >= limitX) continue;
-                if (Math.Abs(w.Y - icon.Y) > 58) continue;
+                if (Math.Abs(w.Y - icon.Y) > 30) continue;
                 string t = w.Text ?? "";
                 if (t.Length == 0) continue;
                 bool ok = false;
