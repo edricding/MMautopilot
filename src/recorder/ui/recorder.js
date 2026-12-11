@@ -40,8 +40,46 @@
   var toggle = $('toggle');
   if (toggle) toggle.addEventListener('click', function () { post('toggle'); });
 
+  // ---------- 保存命名弹窗 ----------
+  var pendingName = '';
+  function defaultName() {
+    var d = new Date();
+    var p = function (n) { return String(n).padStart(2, '0'); };
+    return '自定义脚本 ' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  function openNameModal() {
+    var m = $('name-modal'), inp = $('name-input');
+    if (!m || !inp) return;
+    inp.value = defaultName();
+    m.hidden = false;
+    setTimeout(function () { try { inp.focus(); inp.select(); } catch (e) {} }, 30);
+  }
+  function closeNameModal() {
+    var m = $('name-modal');
+    if (m) m.hidden = true;
+  }
+
   var save = $('save');
-  if (save) save.addEventListener('click', function () { post('save'); });
+  if (save) save.addEventListener('click', function () { openNameModal(); });
+
+  var ok = $('name-ok');
+  if (ok) ok.addEventListener('click', function () {
+    var inp = $('name-input');
+    var name = (inp && inp.value ? inp.value : '').trim();
+    if (!name) { if (inp) inp.focus(); return; }
+    closeNameModal();
+    post('save:' + name);
+  });
+
+  var cancel = $('name-cancel');
+  if (cancel) cancel.addEventListener('click', function () { closeNameModal(); });
+
+  document.addEventListener('keydown', function (e) {
+    var m = $('name-modal');
+    if (!m || m.hidden) return;
+    if (e.key === 'Escape') { e.preventDefault(); closeNameModal(); }
+    if (e.key === 'Enter') { e.preventDefault(); if (ok) ok.click(); }
+  });
 
   var bar = $('titlebar');
   if (bar) bar.addEventListener('mousedown', function (e) {

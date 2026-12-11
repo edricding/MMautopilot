@@ -1670,6 +1670,7 @@ namespace HermesLite
                   .Append("\",\"type\":\"").Append(Esc(sc.Type))
                   .Append("\",\"author\":\"").Append(Esc(sc.Author))
                   .Append("\",\"desc\":\"").Append(Esc(sc.Desc))
+                  .Append("\",\"folder\":\"").Append(Esc(sc.Folder))
                   .Append("\",\"file\":\"").Append(Esc(sc.File))
                   .Append("\",\"minutes\":").Append(sc.Minutes)
                   .Append(",\"steps\":").Append(sc.Steps)

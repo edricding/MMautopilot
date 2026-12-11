@@ -164,3 +164,39 @@ body {
   from { opacity: 0; transform: translate(-50%, -6px); }
   to   { opacity: 1; transform: translate(-50%, 0); }
 }
+
+/* 保存命名弹窗（沿用主程序 ask 弹窗的视觉） */
+.rdr-modal {
+  position: fixed; inset: 0; z-index: 400;
+  display: grid; place-items: center;
+  background: rgba(30, 23, 51, .28);
+  backdrop-filter: blur(2px);
+}
+.rdr-modal[hidden] { display: none !important; }
+.rdr-modal-card {
+  width: 340px; max-width: calc(100vw - 48px);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  box-shadow: 0 24px 60px -24px rgba(85, 39, 214, .45);
+  padding: 18px 20px 16px;
+  animation: rdrModalIn .16s ease-out;
+}
+@keyframes rdrModalIn {
+  from { opacity: 0; transform: translateY(6px) scale(.985); }
+  to   { opacity: 1; transform: none; }
+}
+.rdr-modal-card h2 { margin: 0; font-size: 14px; font-weight: 600; color: var(--ink); }
+.rdr-modal-desc { margin: 6px 0 14px; font-size: 11px; line-height: 1.6; color: var(--ink-3); }
+.rdr-field { display: grid; gap: 6px; margin-bottom: 16px; }
+.rdr-field span { font-size: 11px; color: var(--ink-2); }
+.rdr-field input {
+  height: 38px; padding: 0 12px;
+  border: 1px solid var(--line); border-radius: var(--r-ctl);
+  background: var(--card); color: var(--ink); font-size: 12.5px;
+  transition: border-color .16s ease, box-shadow .16s ease;
+}
+.rdr-field input:hover { border-color: var(--violet-line); }
+.rdr-field input:focus { outline: none; border-color: var(--violet); box-shadow: 0 0 0 3px rgba(109, 59, 245, .14); }
+.rdr-modal-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.rdr-modal-actions .btn { height: 38px; font-size: 12.5px; }

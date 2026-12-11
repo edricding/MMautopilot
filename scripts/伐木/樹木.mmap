@@ -1,0 +1,110 @@
+{
+  "format": "mmap",
+  "version": 1,
+  "id": "伐木/樹木",
+  "name": "伐木 · 樹木（Lv.1）",
+  "type": "生活技能",
+  "author": "内置",
+  "description": "前往「樹木（Lv.1）」采集点伐木，无需选择，直接执行。",
+  "estMinutes": 30,
+  "requires": {
+    "game": "Mabinogi Mobile"
+  },
+  "loop": {
+    "times": 1,
+    "intervalSec": 20,
+    "onError": "retry",
+    "retry": 2
+  },
+  "steps": [
+    {
+      "op": "log",
+      "message": "准备阶段：选择伐木类型"
+    },
+    {
+      "op": "log",
+      "message": "确认是否在游戏主界面"
+    },
+    {
+      "op": "wait",
+      "ms": 600
+    },
+    {
+      "op": "log",
+      "message": "打开角色信息（C 键）"
+    },
+    {
+      "op": "key",
+      "key": "c"
+    },
+    {
+      "op": "wait",
+      "ms": 1200
+    },
+    {
+      "op": "log",
+      "message": "点击左侧「生活技能」"
+    },
+    {
+      "op": "tap",
+      "x": 102,
+      "y": 566,
+      "desc": "生活技能"
+    },
+    {
+      "op": "wait",
+      "ms": 1200
+    },
+    {
+      "op": "log",
+      "message": "点击「伐木」"
+    },
+    {
+      "op": "tap",
+      "x": 490,
+      "y": 186,
+      "desc": "伐木"
+    },
+    {
+      "op": "wait",
+      "ms": 1200
+    },
+    {
+      "op": "log",
+      "message": "在树木列表中选择对应的一项（列表滚动到顶部后按序号下滚）"
+    },
+    {
+      "op": "scrollto",
+      "x": 1200,
+      "y": 900,
+      "up": 12,
+      "tapX": 1200,
+      "tapY": 862,
+      "desc": "树木列表",
+      "desc2": "树木行",
+      "index": 0
+    },
+    {
+      "op": "wait",
+      "ms": 1200
+    },
+    {
+      "op": "log",
+      "message": "点击「尋找附近位置」"
+    },
+    {
+      "op": "tap",
+      "x": 616,
+      "y": 612,
+      "desc": "尋找附近位置"
+    },
+    {
+      "op": "wait",
+      "ms": 800
+    },
+    {
+      "op": "log",
+      "message": "已开始前往采集点"
+    }
+  ]
+}

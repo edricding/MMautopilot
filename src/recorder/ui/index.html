@@ -58,6 +58,21 @@
 
   <div class="rdr-toast" id="toast" hidden></div>
 
+  <div class="rdr-modal" id="name-modal" hidden>
+    <div class="rdr-modal-card" role="dialog" aria-modal="true" aria-labelledby="name-title">
+      <h2 id="name-title">保存脚本</h2>
+      <p class="rdr-modal-desc">输入脚本名称，保存到 scripts 文件夹。</p>
+      <label class="rdr-field">
+        <span>文件名</span>
+        <input id="name-input" type="text" maxlength="60" autocomplete="off" spellcheck="false">
+      </label>
+      <div class="rdr-modal-actions">
+        <button class="btn btn-soft" id="name-cancel" type="button">取消</button>
+        <button class="btn btn-primary" id="name-ok" type="button">保存</button>
+      </div>
+    </div>
+  </div>
+
   <div class="boot" id="boot">
     <span class="boot-text" id="boot-text">LOADING</span>
   </div>

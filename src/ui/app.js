@@ -325,25 +325,100 @@ const searchInput = $('script-search');
 
 const PLAN = { loops: 3, gap: 30, retry: 2, order: 'seq', infinite: false };
 
+let openFolders = new Set();
+
+/** 把扁平脚本列表组织成树：{ folders:Map<path,node>, items:[script] } */
+function buildScriptTree(list) {
+  const root = { name: '', path: '', folders: new Map(), items: [] };
+  list.forEach(function (s) {
+    const f = (s.folder || '').replace(/\\/g, '/');
+    if (!f) { root.items.push(s); return; }
+    const parts = f.split('/');
+    let node = root, path = '';
+    parts.forEach(function (p) {
+      path = path ? path + '/' + p : p;
+      if (!node.folders.has(path)) node.folders.set(path, { name: p, path: path, folders: new Map(), items: [] });
+      node = node.folders.get(path);
+    });
+    node.items.push(s);
+  });
+  return root;
+}
+
+function countIn(node) {
+  let n = node.items.length;
+  node.folders.forEach(function (c) { n += countIn(c); });
+  return n;
+}
+
 function renderScripts() {
   const q = (searchInput.value || '').trim().toLowerCase();
   scriptList.innerHTML = '';
-  SCRIPTS.filter(s => !q || s.name.toLowerCase().includes(q) || s.author.toLowerCase().includes(q)).forEach(s => {
+
+  const kw = SCRIPTS.filter(function (s) {
+    return !q || s.name.toLowerCase().includes(q) || (s.author || '').toLowerCase().includes(q) ||
+           (s.folder || '').toLowerCase().includes(q);
+  });
+
+  const tree = buildScriptTree(kw);
+  const frag = document.createDocumentFragment();
+
+  function scriptRow(s, depth) {
     const on = selectedScripts.includes(s.id);
     const li = document.createElement('li');
     const btn = document.createElement('div');
-    btn.className = 'script-item' + (on ? ' is-on' : '');
+    btn.className = 'script-item tree-leaf' + (on ? ' is-on' : '');
+    btn.style.setProperty('--depth', depth);
     btn.innerHTML =
       '<span class="check"><svg viewBox="0 0 12 12"><path d="M2 6.2l2.6 2.6L10 3.4"/></svg></span>' +
       '<span class="script-main"><b>' + esc(s.name) + '</b>' +
       '<span>' + esc(s.type) + ' · ' + esc(s.author) + ' · ' + s.kb + ' KB · ' + s.steps + ' 步</span></span>' +
       '<span class="script-meta">' + (s.minutes || 0) + ' min</span>';
-    btn.addEventListener('click', () => toggleScript(s.id));
+    btn.addEventListener('click', function () { toggleScript(s.id); });
     li.appendChild(btn);
+    return li;
+  }
+
+  function folderRow(node, depth) {
+    const isOpen = openFolders.has(node.path) || !!q;   // 搜索时自动展开
+    const li = document.createElement('li');
+    const row = document.createElement('div');
+    row.className = 'tree-folder' + (isOpen ? ' is-open' : '');
+    row.style.setProperty('--depth', depth);
+    row.innerHTML =
+      '<svg class="tree-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.4 2.6L7.8 6l-3.4 3.4"/></svg>' +
+      '<svg class="tree-folder-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.6A1.6 1.6 0 0 1 3.6 3h3l1.3 1.6H13a1 1 0 0 1 1 1v6.2A1.6 1.6 0 0 1 12.4 13H3.6A1.6 1.6 0 0 1 2 11.4z"/></svg>' +
+      '<span class="tree-name">' + esc(node.name) + '</span>' +
+      '<span class="tree-count">' + countIn(node) + '</span>';
+    row.addEventListener('click', function () {
+      if (openFolders.has(node.path)) openFolders.delete(node.path); else openFolders.add(node.path);
+      renderScripts();
+    });
+    li.appendChild(row);
+
+    if (isOpen) {
+      const ul = document.createElement('ul');
+      ul.className = 'tree-children';
+      node.folders.forEach(function (c) { ul.appendChild(folderRow(c, depth + 1)); });
+      node.items.forEach(function (s) { ul.appendChild(scriptRow(s, depth + 1)); });
+      li.appendChild(ul);
+    }
+    return li;
+  }
+
+  tree.folders.forEach(function (node) { frag.appendChild(folderRow(node, 0)); });
+  tree.items.forEach(function (s) { frag.appendChild(scriptRow(s, 0)); });
+  scriptList.appendChild(frag);
+
+  if (!kw.length) {
+    const li = document.createElement('li');
+    li.className = 'script-empty';
+    li.textContent = q ? '没有匹配的脚本' : '脚本库是空的，去 scripts 文件夹放 .mmap 吧';
     scriptList.appendChild(li);
-  });
-  $('script-count').textContent = SCRIPTS.length + ' 个脚本';
-  const headCount = $('script-count-head'); if (headCount) headCount.textContent = 'scripts 文件夹 · ' + SCRIPTS.length + ' 个';
+  }
+
+  const cnt = $('script-count');
+  if (cnt) cnt.textContent = SCRIPTS.length + ' 个脚本';
   renderQueue();
 }
 
@@ -648,30 +723,60 @@ function renderDockScripts() {
   const ul = $('dock-scripts');
   if (!ul) return;
   ul.innerHTML = '';
-  (SCRIPTS || []).forEach(function (sc) {
-    const on = selectedScripts.indexOf(sc.id) >= 0;
+
+  const tree = buildScriptTree(SCRIPTS || []);
+  const frag = document.createDocumentFragment();
+
+  function leaf(s, depth) {
+    const on = selectedScripts.indexOf(s.id) >= 0;
     const li = document.createElement('li');
-    li.className = on ? 'is-on' : '';
+    li.className = (on ? 'is-on ' : '') + 'tree-leaf';
+    li.style.setProperty('--depth', depth);
     li.setAttribute('role', 'option');
     li.setAttribute('aria-selected', on ? 'true' : 'false');
     li.tabIndex = 0;
     li.innerHTML =
       '<svg class="chk" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6.2l2.6 2.6L10 3.4"/></svg>' +
-      '<div class="row1"><b>' + esc(sc.name) + '</b><span class="dur">' + (sc.minutes || 0) + ' min</span></div>' +
-      '<small>' + esc(sc.type) + ' · ' + sc.steps + ' 步</small>';
+      '<div class="row1"><b>' + esc(s.name) + '</b><span class="dur">' + (s.minutes || 0) + ' min</span></div>' +
+      '<small>' + esc(s.type) + ' · ' + s.steps + ' 步</small>';
     const toggle = function () {
-      const i = selectedScripts.indexOf(sc.id);
-      if (i >= 0) selectedScripts.splice(i, 1); else selectedScripts.push(sc.id);
-      if (!DOCK.id) DOCK.id = sc.id;
+      const i = selectedScripts.indexOf(s.id);
+      if (i >= 0) selectedScripts.splice(i, 1); else selectedScripts.push(s.id);
       renderDockScripts();
       renderDock();
     };
     li.addEventListener('click', toggle);
-    li.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
+    li.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); toggle(); }
     });
-    ul.appendChild(li);
-  });
+    frag.appendChild(li);
+  }
+
+  function folder(node, depth) {
+    const open = openFolders.has(node.path);
+    const li = document.createElement('li');
+    li.className = 'tree-folder-row';
+    li.style.setProperty('--depth', depth);
+    li.innerHTML =
+      '<svg class="tree-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.4 2.6L7.8 6l-3.4 3.4"/></svg>' +
+      '<svg class="tree-folder-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.6A1.6 1.6 0 0 1 3.6 3h3l1.3 1.6H13a1 1 0 0 1 1 1v6.2A1.6 1.6 0 0 1 12.4 13H3.6A1.6 1.6 0 0 1 2 11.4z"/></svg>' +
+      '<span class="tree-name">' + esc(node.name) + '</span>' +
+      '<span class="tree-count">' + countIn(node) + '</span>';
+    li.addEventListener('click', function () {
+      if (openFolders.has(node.path)) openFolders.delete(node.path); else openFolders.add(node.path);
+      renderDockScripts();
+    });
+    frag.appendChild(li);
+    if (open) {
+      node.folders.forEach(function (c) { folder(c, depth + 1); });
+      node.items.forEach(function (s) { leaf(s, depth + 1); });
+    }
+  }
+
+  tree.folders.forEach(function (n) { folder(n, 0); });
+  tree.items.forEach(function (s) { leaf(s, 0); });
+  ul.appendChild(frag);
+
   const cnt = $('dock-count');
   if (cnt) cnt.textContent = '已选 ' + selectedScripts.length;
 }

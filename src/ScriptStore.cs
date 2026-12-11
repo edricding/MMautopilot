@@ -16,6 +16,7 @@ namespace HermesLite
         public string Author = "";
         public string File = "";
         public string Desc = "";
+        public string Folder = "";      // 相对 scripts 的子目录（空 = 根）
         public int Minutes = 0;
         public int Steps = 0;
         public long Size = 0;
@@ -46,7 +47,7 @@ namespace HermesLite
             {
                 if (!Directory.Exists(Dir)) return 0;
                 long h = 17;
-                string[] files = Directory.GetFiles(Dir, "*.mmap");
+                string[] files = Directory.GetFiles(Dir, "*.mmap", SearchOption.AllDirectories);
                 Array.Sort(files, StringComparer.OrdinalIgnoreCase);
                 for (int i = 0; i < files.Length; i++)
                 {
@@ -64,13 +65,20 @@ namespace HermesLite
             try
             {
                 if (!Directory.Exists(Dir)) return list;
-                string[] files = Directory.GetFiles(Dir, "*.mmap");
+                string[] files = Directory.GetFiles(Dir, "*.mmap", SearchOption.AllDirectories);
                 Array.Sort(files, StringComparer.OrdinalIgnoreCase);
                 for (int i = 0; i < files.Length; i++)
                 {
                     ScriptInfo info = Parse(files[i]);
                     if (info != null) list.Add(info);
                 }
+                // 目录在前，其次按名字
+                list.Sort(delegate(ScriptInfo a, ScriptInfo b)
+                {
+                    int c = string.Compare(a.Folder, b.Folder, StringComparison.OrdinalIgnoreCase);
+                    if (c != 0) return c;
+                    return string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase);
+                });
             }
             catch { }
             return list;
@@ -79,9 +87,15 @@ namespace HermesLite
         private static ScriptInfo Parse(string path)
         {
             ScriptInfo si = new ScriptInfo();
-            si.File = Path.GetFileName(path);
-            si.Id = Path.GetFileNameWithoutExtension(path);
-            si.Name = si.Id;
+            // 相对 scripts 目录的路径（含子文件夹），Id 用 / 分隔保证唯一
+            string rel = path;
+            try { rel = path.Substring(Dir.Length).TrimStart(Path.DirectorySeparatorChar, '/'); } catch { rel = Path.GetFileName(path); }
+            si.File = rel;
+            string relNoExt = rel.Substring(0, rel.Length - Path.GetExtension(rel).Length);
+            si.Id = relNoExt.Replace('\\', '/');
+            int slash = relNoExt.LastIndexOfAny(new char[] { '\\', '/' });
+            si.Folder = slash > 0 ? relNoExt.Substring(0, slash).Replace('\\', '/') : "";
+            si.Name = Path.GetFileNameWithoutExtension(path);
             try
             {
                 FileInfo fi = new FileInfo(path);
@@ -92,8 +106,7 @@ namespace HermesLite
                 Dictionary<string, object> root = ser.Deserialize<Dictionary<string, object>>(text);
                 if (root == null) throw new Exception("空文件");
 
-                si.Id = Str(root, "id", si.Id);
-                si.Name = Str(root, "name", si.Id);
+                si.Name = Str(root, "name", si.Name);
                 si.Type = Str(root, "type", "其他");
                 si.Author = Str(root, "author", "未署名");
                 si.Desc = Str(root, "description", "");

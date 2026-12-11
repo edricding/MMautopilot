@@ -279,11 +279,17 @@ namespace MMRecorder
             try { msg = e.TryGetWebMessageAsString(); } catch { }
             if (msg == null) msg = "";
             msg = msg.Trim();
+            if (msg.Length > 40) msg = msg.Substring(0, 40);
             LogLine("msg <- " + msg);
+            if (msg.StartsWith("save:", StringComparison.Ordinal))
+            {
+                SaveScript(msg.Substring(5));
+                return;
+            }
             switch (msg)
             {
                 case "toggle": if (_recording) StopRecording(); else StartRecording(); break;
-                case "save": SaveScript(); break;
+                case "save": SaveScript(""); break;
                 case "min": WindowState = WindowState.Minimized; break;
                 case "close": Close(); break;
                 case "drag":
@@ -471,8 +477,9 @@ namespace MMRecorder
 
         // ================= 保存 =================
 
-        private void SaveScript()
+        private void SaveScript(string wantedName)
         {
+            wantedName = SanitizeName(wantedName);
             LogLine("save: events=" + _events.Count);
             if (_events.Count == 0)
             {
@@ -483,7 +490,7 @@ namespace MMRecorder
             }
             try
             {
-                int steps = Save();
+                int steps = Save(wantedName);
                 _hint = "已保存 " + steps + " 步：" + _lastFile;
                 SetToast("已保存 " + steps + " 步：" + _lastFile + "（在 scripts 文件夹）", "ok");
                 LogLine("save ok: " + _lastFile + " steps=" + steps);
@@ -507,7 +514,17 @@ namespace MMRecorder
 
         private string _lastFile = "";
 
-        private int Save()
+        private static string SanitizeName(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return "";
+            name = name.Trim();
+            foreach (char ch in Path.GetInvalidFileNameChars()) name = name.Replace(ch, '_');
+            name = name.Replace('/', '_').Replace('\\', '_');
+            if (name.Length > 60) name = name.Substring(0, 60);
+            return name;
+        }
+
+        private int Save(string wantedName)
         {
             var steps = new List<string>();
             int lastT = 0;
@@ -562,13 +579,22 @@ namespace MMRecorder
 
             string dir = Path.Combine(Program.AppDir, "scripts");
             Directory.CreateDirectory(dir);
-            string id = "user-" + DateTime.Now.ToString("yyyyMMddHHmmss");
-            _lastFile = id + ".mmap";
+            string stamp = DateTime.Now.ToString("yyyyMMddHHmmss");
+            string id = "user-" + stamp;
+            if (!string.IsNullOrEmpty(wantedName))
+            {
+                _lastFile = wantedName + ".mmap";
+                id = wantedName;
+            }
+            else
+            {
+                _lastFile = id + ".mmap";
+            }
             string json = "{\n"
                 + "  \"format\": \"mmap\",\n"
                 + "  \"version\": 1,\n"
                 + "  \"id\": \"" + id + "\",\n"
-                + "  \"name\": \"自定义脚本 · " + DateTime.Now.ToString("MM-dd HH:mm") + "\",\n"
+                + "  \"name\": \"" + (string.IsNullOrEmpty(wantedName) ? ("自定义脚本 · " + DateTime.Now.ToString("MM-dd HH:mm")) : wantedName) + "\",\n"
                 + "  \"type\": \"自定义\",\n"
                 + "  \"author\": \"MMRecorder\",\n"
                 + "  \"description\": \"由 MMRecorder 录制生成，共 " + steps.Count + " 步。\",\n"

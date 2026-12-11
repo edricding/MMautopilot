@@ -1,11 +1,11 @@
 {
   "format": "mmap",
   "version": 1,
-  "id": "life-woodcutting",
-  "name": "生活技能 · 伐木",
+  "id": "伐木/雷擊樹",
+  "name": "伐木 · 雷擊樹（Lv.30）",
   "type": "生活技能",
   "author": "内置",
-  "description": "打开生活技能 → 伐木，按用户选择的树木类型找到采集点并自动前往。",
+  "description": "前往「雷擊樹（Lv.30）」采集点伐木，无需选择，直接执行。",
   "estMinutes": 30,
   "requires": {
     "game": "Mabinogi Mobile"
@@ -20,43 +20,6 @@
     {
       "op": "log",
       "message": "准备阶段：选择伐木类型"
-    },
-    {
-      "op": "ask",
-      "id": "tree",
-      "title": "选择要砍伐的树木",
-      "desc": "脚本会前往该树木的采集点。选错或点取消都会结束脚本。",
-      "default": 0,
-      "options": [
-        {
-          "label": "樹木（Lv.1）",
-          "value": "tree"
-        },
-        {
-          "label": "尖葉樹（Lv.1）",
-          "value": "pointy"
-        },
-        {
-          "label": "粗壯樹（Lv.5）",
-          "value": "stout"
-        },
-        {
-          "label": "成材樹（Lv.10）",
-          "value": "timber"
-        },
-        {
-          "label": "甲胃樹（Lv.20）",
-          "value": "armor"
-        },
-        {
-          "label": "幽暮樹（Lv.25）",
-          "value": "dusk"
-        },
-        {
-          "label": "雷擊樹（Lv.30）",
-          "value": "thunder"
-        }
-      ]
     },
     {
       "op": "log",
@@ -115,11 +78,11 @@
       "x": 1200,
       "y": 900,
       "up": 12,
-      "indexVar": "ask_tree_idx",
       "tapX": 1200,
       "tapY": 862,
       "desc": "树木列表",
-      "desc2": "树木行"
+      "desc2": "树木行",
+      "index": 6
     },
     {
       "op": "wait",
