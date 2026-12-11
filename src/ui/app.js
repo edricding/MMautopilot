@@ -909,14 +909,22 @@ renderStatusbarBinding();
   } catch (e) {}
 })();
 
-/* 兜底：确保标题栏窗口控制组里永远有「收起为小窗」按钮（任何页面都可见） */
-(function ensureDockTitlebarButton() {
-  try {
+
+/* 标题栏「收起为小窗」按钮：只在脚本库页面显示 */
+(function dockTitlebarButton() {
+  function isScriptsPage() {
+    try {
+      var p = document.querySelector('.page.is-on');
+      return !!p && p.dataset && p.dataset.page === 'scripts';
+    } catch (e) { return false; }
+  }
+
+  function getBtn() {
     var actions = document.querySelector('.win-actions');
-    if (!actions) return;
-    var existing = actions.querySelector('[data-cmd^="dock"]');
-    if (existing) return;
-    var b = document.createElement('button');
+    if (!actions) return null;
+    var b = actions.querySelector('[data-cmd^="dock"]');
+    if (b) return b;
+    b = document.createElement('button');
     b.className = 'win-btn win-dock';
     b.setAttribute('data-cmd', 'dock:on');
     b.setAttribute('aria-label', '收起为小窗');
@@ -924,5 +932,21 @@ renderStatusbarBinding();
     b.innerHTML = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="1.6" y="2.2" width="8.8" height="7.6" rx="1.2"/><path d="M7.4 2.2v7.6"/><path d="M3.4 6h2.1M4.6 4.9L5.8 6l-1.2 1.1"/></svg>';
     b.addEventListener('click', function () { post('dock:on'); });
     actions.insertBefore(b, actions.firstChild);
-  } catch (e) {}
+    return b;
+  }
+
+  function sync() {
+    var b = getBtn();
+    if (!b) return;
+    var show = isScriptsPage();
+    b.style.display = show ? '' : 'none';
+    b.setAttribute('aria-hidden', show ? 'false' : 'true');
+  }
+
+  // 页面切换后立即同步 + 兜底轮询
+  document.querySelectorAll('.rail-btn[data-page]').forEach(function (btn) {
+    btn.addEventListener('click', function () { setTimeout(sync, 0); });
+  });
+  setInterval(sync, 300);
+  sync();
 })();
