@@ -65,6 +65,10 @@ namespace MMRecorder
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
         [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr h);
         [DllImport("user32.dll")] private static extern bool GetClientRect(IntPtr hWnd, out RECT r);
+        [DllImport("user32.dll")] private static extern bool ReleaseCapture();
+        [DllImport("user32.dll")] private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+        private const int WM_NCLBUTTONDOWN = 0xA1;
+        private const int HTCAPTION = 0x2;
 
         [StructLayout(LayoutKind.Sequential)] private struct POINT { public int X, Y; }
         [StructLayout(LayoutKind.Sequential)] private struct RECT { public int L, T, R, B; }
@@ -90,7 +94,7 @@ namespace MMRecorder
             WindowStyle = WindowStyle.None;
             ResizeMode = ResizeMode.NoResize;
             Width = 440;
-            Height = 620;
+            Height = 560;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             Background = new SolidColorBrush(Color.FromRgb(0xF7, 0xF5, 0xFC));
             Title = "MMRecorder";
@@ -208,7 +212,15 @@ namespace MMRecorder
                 case "save": SaveScript(); break;
                 case "min": WindowState = WindowState.Minimized; break;
                 case "close": Close(); break;
-                case "drag": try { DragMove(); } catch { } break;
+                case "drag":
+                    try
+                    {
+                        IntPtr hw = new WindowInteropHelper(this).Handle;
+                        ReleaseCapture();
+                        SendMessage(hw, WM_NCLBUTTONDOWN, (IntPtr)HTCAPTION, IntPtr.Zero);
+                    }
+                    catch { }
+                    break;
             }
         }
 
