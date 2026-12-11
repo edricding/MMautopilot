@@ -1,0 +1,58 @@
+{
+  "format": "mmap",
+  "version": 1,
+  "id": "herb-garden",
+  "name": "药草园 · 定时收割",
+  "type": "采集",
+  "author": "社区",
+  "description": "每 20 分钟收割一次药草园，自动补种。",
+  "estMinutes": 20,
+  "requires": {
+    "resolution": "1280x720",
+    "game": "Mabinogi Mobile"
+  },
+  "loop": {
+    "times": 30,
+    "intervalSec": 30,
+    "onError": "retry",
+    "retry": 2
+  },
+  "steps": [
+    {
+      "op": "tap",
+      "x": 300,
+      "y": 500,
+      "desc": "进入药草园"
+    },
+    {
+      "op": "wait",
+      "ms": 2000
+    },
+    {
+      "op": "loop",
+      "times": 12,
+      "steps": [
+        {
+          "op": "tap",
+          "x": 540,
+          "y": 640,
+          "desc": "收割"
+        },
+        {
+          "op": "wait",
+          "ms": 2600
+        },
+        {
+          "op": "tap",
+          "x": 700,
+          "y": 680,
+          "desc": "补种"
+        },
+        {
+          "op": "wait",
+          "ms": 1600
+        }
+      ]
+    }
+  ]
+}

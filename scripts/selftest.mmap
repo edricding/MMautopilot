@@ -1,0 +1,20 @@
+{
+  "format": "mmap",
+  "version": 1,
+  "id": "selftest",
+  "name": "自检 · 执行器测试",
+  "type": "测试",
+  "author": "内置",
+  "description": "不点击游戏，只用 log/wait/loop 验证执行器能跑起来并按轮次推进。",
+  "estMinutes": 1,
+  "loop": { "times": 3, "intervalSec": 1, "onError": "retry", "retry": 0 },
+  "steps": [
+    { "op": "log", "message": "自检开始" },
+    { "op": "wait", "ms": 600 },
+    { "op": "loop", "times": 3, "steps": [
+      { "op": "log", "message": "子步骤执行中" },
+      { "op": "wait", "ms": 500 }
+    ]},
+    { "op": "log", "message": "自检本轮结束" }
+  ]
+}

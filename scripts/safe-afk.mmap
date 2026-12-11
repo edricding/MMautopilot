@@ -1,0 +1,36 @@
+{
+  "format": "mmap",
+  "version": 1,
+  "id": "safe-afk",
+  "name": "安全区 · 挂机待命",
+  "type": "挂机",
+  "author": "内置",
+  "description": "在安全区保持在线，只做定时喊话与状态自检。",
+  "estMinutes": 120,
+  "requires": {
+    "resolution": "1280x720",
+    "game": "Mabinogi Mobile"
+  },
+  "loop": {
+    "times": 500,
+    "intervalSec": 30,
+    "onError": "retry",
+    "retry": 2
+  },
+  "steps": [
+    {
+      "op": "loop",
+      "times": 200,
+      "steps": [
+        {
+          "op": "wait",
+          "ms": 30000
+        },
+        {
+          "op": "log",
+          "message": "在线保持"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,369 @@
+﻿<!doctype html>
+<html lang="zh-CN" data-type="app">
+<head>
+<meta charset="utf-8">
+<meta name="page-type" content="software">
+<meta name="site-kind" content="software">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>玛奇M Autopilot</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+
+  <header class="titlebar" id="titlebar">
+    <div class="brand">
+      <img src="logo.png" alt="" class="brand-mark">
+      <span class="brand-name">玛奇M</span>
+      <span class="brand-sub">Autopilot</span>
+    </div>
+    <div class="drag-zone"></div>
+    <div class="win-actions">
+      <button class="win-btn" data-cmd="min" aria-label="最小化"><svg viewBox="0 0 12 12"><path d="M2 6h8"/></svg></button>
+      <button class="win-btn" data-cmd="max" aria-label="最大化"><svg viewBox="0 0 12 12"><rect x="2.4" y="2.4" width="7.2" height="7.2" rx="1.4"/></svg></button>
+      <button class="win-btn win-close" data-cmd="close" aria-label="关闭"><svg viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6"/></svg></button>
+    </div>
+  </header>
+
+  <div class="body">
+    <nav class="rail" aria-label="主导航">
+      <button class="rail-btn is-active" data-page="connect" aria-label="窗口接入" data-tip="窗口接入">
+        <svg viewBox="0 0 20 20"><rect x="2.5" y="2.5" width="6" height="6" rx="1.6"/><rect x="11.5" y="2.5" width="6" height="6" rx="1.6"/><rect x="2.5" y="11.5" width="6" height="6" rx="1.6"/><rect x="11.5" y="11.5" width="6" height="6" rx="1.6"/></svg>
+      </button>
+      <button class="rail-btn" data-page="scripts" id="nav-scripts" aria-label="脚本库" data-tip="脚本库" disabled>
+        <svg viewBox="0 0 20 20"><path d="M6 3h6.5L16 6.5V17H6z"/><path d="M12 3v4h4"/><path d="M8.5 11h5M8.5 14h3.5"/></svg>
+      </button>
+      <button class="rail-btn" data-page="stats" aria-label="运行分析" data-tip="运行分析">
+        <svg viewBox="0 0 20 20"><path d="M3 16.5V11M8 16.5V6.5M13 16.5v-3.6M18 16.5V4"/></svg>
+      </button>
+      <button class="rail-btn" data-page="settings" aria-label="设置" data-tip="设置">
+        <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="2.4"/><path d="M10 2.4v2M10 15.6v2M17.6 10h-2M4.4 10h-2M15.4 4.6l-1.4 1.4M6 14l-1.4 1.4M15.4 15.4L14 14M6 6L4.6 4.6"/></svg>
+      </button>
+      <div class="rail-gap"></div>
+      <button class="rail-btn" data-cmd="about" aria-label="关于" data-tip="关于 v0.2">
+        <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/><path d="M10 8.6v5"/><circle cx="10" cy="6.4" r=".9" fill="currentColor" stroke="none"/></svg>
+      </button>
+    </nav>
+
+    <main class="main">
+
+      <!-- ================= 窗口接入 ================= -->
+      <section class="page is-on" data-page="connect">
+        <div class="page-head">
+          <div>
+            <h1>窗口接入</h1>
+            <p>绑定游戏窗口，检测登录状态，并通过局域网远程控制挂机。</p>
+          </div>
+          <div class="head-pills">
+            <span class="pill" id="pill-game"><i class="dot"></i><span id="pill-game-text">未检测到游戏</span></span>
+            <span class="pill pill-quiet" id="clock">--:--:--</span>
+          </div>
+        </div>
+
+        <div class="split">
+          <div class="col-left">
+            <section class="card scan-card" aria-labelledby="scan-title">
+              <div class="card-head">
+                <h2 id="scan-title">窗口检测</h2>
+                <span class="count" id="win-count">0 个窗口</span>
+              </div>
+
+              <div class="scan-bar">
+                <div class="scan-icon" id="scan-icon">
+                  <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4"/><circle cx="12" cy="12" r="2.4" fill="currentColor" stroke="none"/></svg>
+                </div>
+                <div class="scan-copy">
+                  <strong id="scan-hint">列出桌面上的游戏与模拟器窗口</strong>
+                  <span>支持 LDPlayer、MuMu、夜神、BlueStacks 及任意可见窗口</span>
+                </div>
+                <button class="btn btn-primary" id="btn-scan">扫描窗口</button>
+              </div>
+
+              <ul class="win-list" id="win-list"></ul>
+              <div class="empty" id="win-empty">
+                <svg viewBox="0 0 48 40" aria-hidden="true"><rect x="2" y="2" width="44" height="36" rx="6"/><path d="M9 12h30M9 20h20M9 28h24"/></svg>
+                <p>还没有扫描结果</p>
+              </div>
+
+              <div class="card-foot">
+                <span class="foot-note" id="selected-note">未选择窗口</span>
+                <div class="foot-actions">
+                  <button class="btn btn-soft" id="btn-auto">自动选择</button>
+                  <button class="btn btn-soft" id="btn-bind" disabled>绑定此窗口</button>
+                </div>
+              </div>
+            </section>
+
+            <section class="card api-card" aria-labelledby="api-title">
+              <div class="api-line">
+                <h2 id="api-title">远程控制</h2>
+                <span class="api-url" id="api-url">http://0.0.0.0:8737</span>
+                <span class="api-token" id="api-token">TOKEN —</span>
+                <span class="tag tag-green" id="api-state">监听中</span>
+              </div>
+            </section>
+          </div>
+
+          <aside class="side">
+              <section class="card target-card" aria-labelledby="target-title">
+                <div class="card-head">
+                  <h2 id="target-title">已绑定窗口</h2>
+                  <span class="pill pill-quiet" id="target-state">空闲</span>
+                </div>
+                <div class="preview" id="preview">
+                  <img id="preview-img" alt="">
+                  <div class="preview-empty" id="preview-empty">
+                    <svg viewBox="0 0 40 32" aria-hidden="true"><rect x="1.5" y="1.5" width="37" height="29" rx="6"/><circle cx="20" cy="16" r="5.4"/></svg>
+                    <span>绑定窗口后显示实时画面</span>
+                  </div>
+                </div>
+                <dl class="kv">
+                  <div><dt>进程</dt><dd id="kv-proc">—</dd></div>
+                  <div><dt>窗口尺寸</dt><dd id="kv-size">—</dd></div>
+                  <div><dt>句柄 / 类名</dt><dd id="kv-handle">—</dd></div>
+                </dl>
+              </section>
+
+              <section class="card account-card" id="account-card" aria-labelledby="account-title">
+                <div class="card-head">
+                  <h2 id="account-title">账号状态</h2>
+                  <span class="tag" id="login-tag">未校准</span>
+                </div>
+                <div class="score-row">
+                  <strong id="login-title">等待校准基准画面</strong>
+                  <div class="score"><span id="login-score">--</span><em>%</em></div>
+                </div>
+                <div class="meter"><i id="login-bar"></i></div>
+                <div class="acc-loading" id="acc-loading">
+                <span class="acc-spin"></span>
+                <span id="acc-loading-text">正在校验…</span>
+              </div>
+              <dl class="kv account-kv">
+                  <div><dt>角色</dt><dd id="acc-name">—</dd></div>
+                  <div><dt>金币</dt><dd id="acc-gold">—</dd></div>
+                  <div><dt>银币</dt><dd id="acc-silver">—</dd></div>
+                  <div><dt>魔族贡品</dt><dd id="acc-tribute">—</dd></div>
+                </dl>
+                <div class="ready-row" id="ready-row">
+                  <span class="ready-dot"></span><span id="ready-text">未就绪</span>
+                </div>
+                <div class="row-actions">
+                  <button class="btn btn-soft" id="btn-calibrate" disabled>校验</button>
+                  <button class="btn btn-primary" id="btn-goto-scripts" disabled>启动脚本</button>
+                </div>
+              </section>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ================= 脚本库 ================= -->
+      <section class="page" data-page="scripts">
+        <div class="page-head">
+          <div>
+            <h1>脚本库</h1>
+            <p>选择要挂机的脚本，设置循环次数与轮流策略后开始执行。</p>
+          </div>
+          <div class="head-pills"><span class="count" id="script-count-head">scripts 文件夹</span></div>
+        </div>
+
+        <div class="split">
+          <section class="card scripts-card" aria-labelledby="scripts-title">
+            <div class="card-head">
+              <h2 id="scripts-title">可用脚本</h2>
+              <span class="count" id="script-count">0 个脚本</span>
+            </div>
+            <div class="search">
+              <svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.6"/><path d="m10.6 10.6 3 3"/></svg>
+              <input id="script-search" placeholder="搜索脚本名称或作者" spellcheck="false">
+            </div>
+            <ul class="script-list" id="script-list"></ul>
+          </section>
+
+          <aside class="side">
+
+            <section class="card run-card" aria-labelledby="run-title">
+              <div class="card-head">
+                <h2 id="run-title">运行状态</h2>
+                <span class="tag" id="engine-state">空闲</span>
+              </div>
+              <div class="run-task" id="engine-task">未启动</div>
+              <div class="progress"><div class="progress-bar" id="engine-bar"></div></div>
+              <div class="run-meta">
+                <span id="engine-pct">0%</span>
+                <span id="engine-meta">0 轮</span>
+              </div>
+              <div class="row-actions">
+                <button class="btn btn-soft" id="btn-pause" disabled>暂停</button>
+                <button class="btn btn-soft" id="btn-stop" disabled>停止</button>
+              </div>
+            </section>
+            <section class="card plan-card" aria-labelledby="plan-title">
+              <div class="card-head">
+                <h2 id="plan-title">执行方案</h2>
+                <span class="tag tag-violet" id="plan-count">已选 0</span>
+              </div>
+
+              <div class="plan-row">
+                <span class="plan-label">循环次数</span>
+                <div class="plan-ctl">
+                  <div class="stepper" data-key="loops">
+                    <button data-step="-1" aria-label="减少">−</button><span id="v-loops">3</span><button data-step="1" aria-label="增加">+</button>
+                  </div>
+                  <button class="toggle-chip" id="btn-infinite">无限</button>
+                </div>
+              </div>
+              <div class="plan-row">
+                <span class="plan-label">执行顺序</span>
+                <div class="segmented" id="seg-order">
+                  <button class="is-on" data-v="seq">顺序</button>
+                  <button data-v="rand">随机</button>
+                </div>
+              </div>
+              <div class="plan-row">
+                <span class="plan-label">每轮间隔</span>
+                <div class="plan-ctl">
+                  <div class="stepper" data-key="gap">
+                    <button data-step="-1" aria-label="减少">−</button><span id="v-gap">30</span><button data-step="1" aria-label="增加">+</button>
+                  </div>
+                  <span class="unit">秒</span>
+                </div>
+              </div>
+              <div class="plan-row">
+                <span class="plan-label">失败重试</span>
+                <div class="plan-ctl">
+                  <div class="stepper" data-key="retry">
+                    <button data-step="-1" aria-label="减少">−</button><span id="v-retry">2</span><button data-step="1" aria-label="增加">+</button>
+                  </div>
+                  <span class="unit">次</span>
+                </div>
+              </div>
+
+              <div class="queue">
+                <div class="queue-head">
+                  <span>执行队列</span>
+                  <span class="queue-total" id="queue-total">0 个脚本 · 约 0 分钟</span>
+                </div>
+                <ol class="queue-list" id="queue-list"></ol>
+              </div>
+
+              <div class="row-actions">
+                <button class="btn btn-soft" id="btn-import">
+                  <svg viewBox="0 0 16 16" class="btn-ico"><path d="M8 2v8M5 7l3 3 3-3M3 13h10"/></svg>导入脚本
+                </button>
+                <button class="btn btn-soft" id="btn-open-folder">
+                  <svg viewBox="0 0 16 16" class="btn-ico"><path d="M2 5.4A1.4 1.4 0 0 1 3.4 4h3l1.4 1.6H13a1 1 0 0 1 1 1V12a1.4 1.4 0 0 1-1.4 1.4H3.4A1.4 1.4 0 0 1 2 12z"/></svg>浏览脚本库
+                </button>
+                <button class="btn btn-primary" id="btn-run-plan" disabled>开始挂机</button>
+              </div>
+            </section>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ================= 运行分析 ================= -->
+      <section class="page" data-page="stats">
+        <div class="page-head">
+          <div>
+            <h1>运行分析</h1>
+            <p>本次会话的收益曲线与执行记录。</p>
+          </div>
+          <div class="head-pills">
+            <div class="segmented" id="seg-range">
+              <button class="is-on" data-v="1">今日</button>
+              <button data-v="7">7 天</button>
+              <button data-v="30">30 天</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="tiles">
+          <div class="tile"><span>运行时长</span><b>06:42:18</b><em>本次会话</em></div>
+          <div class="tile"><span>完成轮次</span><b>18</b><em>+3 较昨日</em></div>
+          <div class="tile"><span>脚本执行</span><b>42</b><em>成功率 97.6%</em></div>
+          <div class="tile"><span>异常中断</span><b>1</b><em>自动恢复 1 次</em></div>
+        </div>
+
+        <div class="split">
+          <section class="card chart-card" aria-labelledby="chart-title">
+            <div class="card-head">
+              <h2 id="chart-title">每小时执行次数</h2>
+              <span class="count">最近 12 小时</span>
+            </div>
+            <div class="chart">
+              <svg viewBox="0 0 700 440" preserveAspectRatio="none" aria-hidden="true">
+                <defs>
+                  <linearGradient id="area" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#6D3BF5" stop-opacity=".16"/>
+                    <stop offset="1" stop-color="#6D3BF5" stop-opacity="0"/>
+                  </linearGradient>
+                </defs>
+                <g class="grid">
+                  <path d="M44 40H680M44 140H680M44 240H680M44 340H680"/>
+                </g>
+                <path class="area" d="M44 300 L100 268 L160 276 L220 220 L280 236 L340 180 L400 196 L460 140 L520 160 L580 108 L640 120 L680 88 L680 340 L44 340 Z"/>
+                <path class="line" d="M44 300 L100 268 L160 276 L220 220 L280 236 L340 180 L400 196 L460 140 L520 160 L580 108 L640 120 L680 88"/>
+                <g class="axis">
+                  <text x="44" y="374">00</text><text x="220" y="374">04</text><text x="400" y="374">08</text>
+                  <text x="580" y="374">12</text><text x="680" y="374" text-anchor="end">16</text>
+                </g>
+              </svg>
+            </div>
+          </section>
+
+          <aside class="side">
+            <section class="card log-card" aria-labelledby="sessions-title">
+              <div class="card-head">
+                <h2 id="sessions-title">执行记录</h2>
+                <span class="count">最近 4 条</span>
+              </div>
+              <ul class="sessions" id="session-list"></ul>
+            </section>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ================= 设置 ================= -->
+      <section class="page" data-page="settings">
+        <div class="page-head">
+          <div><h1>设置</h1><p>连接、录屏与通知。</p></div>
+        </div>
+        <section class="card empty-card">
+          <div class="empty is-on">
+            <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="15"/><path d="M20 13v8l5 3"/></svg>
+            <p>这个页面还在设计中</p>
+            <span class="empty-sub">先做窗口接入与脚本编排，设置项随后补上。</span>
+          </div>
+        </section>
+      </section>
+
+      <!-- ================= 状态栏 ================= -->
+      <footer class="statusbar">
+        <div class="sb-group">
+          <span class="sb-item" data-tip="本地 HTTP 服务（供 Cardputer 调用）"><i class="live-dot"></i><span id="sb-service">本地服务 就绪</span></span>
+          <span class="sb-item" data-tip="当前扫描到的可见窗口数">
+            <svg viewBox="0 0 16 16"><rect x="2" y="2.6" width="12" height="10.8" rx="2"/><path d="M2 6h12"/></svg>
+            <span id="sb-windows">窗口 0</span>
+          </span>
+          <span class="sb-item" data-tip="已绑定的目标窗口">
+            <svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.4"/><circle cx="8" cy="8" r="1.8"/></svg>
+            <span id="sb-bound">未绑定</span>
+          </span>
+        </div>
+        <div class="sb-group sb-right">
+          <span class="sb-item" data-tip="运行时长"><span id="sb-uptime">00:00:00</span></span>
+          <span class="sb-item" data-tip="远程 API 令牌"><svg viewBox="0 0 16 16"><circle cx="5.6" cy="8" r="2.6"/><path d="M8.2 8H14M11.6 8v2.4"/></svg><span id="sb-token">TOKEN —</span></span>
+          <span class="sb-item" data-tip="脚本库文件数"><svg viewBox="0 0 16 16"><path d="M2 5.4A1.4 1.4 0 0 1 3.4 4h3l1.4 1.6H13a1 1 0 0 1 1 1V12a1.4 1.4 0 0 1-1.4 1.4H3.4A1.4 1.4 0 0 1 2 12z"/></svg><span id="sb-scripts">脚本 0</span></span>
+          <span class="sb-item sb-ver" data-tip="玛奇M Autopilot v0.2 · WebView2">v0.2.0</span>
+        </div>
+      </footer>
+    </main>
+  </div>
+
+  <!-- ================= 启动 / 读取 loading ================= -->
+  <div class="boot" id="boot">
+    <span class="boot-text" id="boot-text">CONNECTING</span>
+  </div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

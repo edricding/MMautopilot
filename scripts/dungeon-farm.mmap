@@ -1,0 +1,88 @@
+{
+  "format": "mmap",
+  "version": 1,
+  "id": "dungeon-farm",
+  "name": "骷髅洞窟 · 自动狩猎",
+  "type": "战斗",
+  "author": "内置",
+  "description": "进入骷髅洞窟 B2，循环清理 20 波怪，血量低于 40% 自动喝药。",
+  "estMinutes": 42,
+  "requires": {
+    "resolution": "1280x720",
+    "game": "Mabinogi Mobile"
+  },
+  "loop": {
+    "times": 100,
+    "intervalSec": 30,
+    "onError": "retry",
+    "retry": 2
+  },
+  "steps": [
+    {
+      "op": "log",
+      "message": "开始 · 骷髅洞窟"
+    },
+    {
+      "op": "tap",
+      "x": 640,
+      "y": 520,
+      "desc": "点击进入副本"
+    },
+    {
+      "op": "wait",
+      "ms": 3000,
+      "desc": "等待过场动画"
+    },
+    {
+      "op": "detect",
+      "region": [
+        420,
+        120,
+        860,
+        240
+      ],
+      "expect": "combat_ui",
+      "timeoutMs": 8000
+    },
+    {
+      "op": "loop",
+      "times": 20,
+      "steps": [
+        {
+          "op": "tap",
+          "x": 760,
+          "y": 600,
+          "desc": "索敌"
+        },
+        {
+          "op": "wait",
+          "ms": 1200
+        },
+        {
+          "op": "tap",
+          "x": 700,
+          "y": 660,
+          "desc": "释放技能 1"
+        },
+        {
+          "op": "wait",
+          "ms": 800
+        },
+        {
+          "op": "tap",
+          "x": 820,
+          "y": 660,
+          "desc": "释放技能 2"
+        },
+        {
+          "op": "wait",
+          "ms": 2500
+        }
+      ]
+    },
+    {
+      "op": "log",
+      "message": "本轮回合结束"
+    }
+  ]
+}

@@ -1,0 +1,69 @@
+{
+  "format": "mmap",
+  "version": 1,
+  "id": "fishing-afk",
+  "name": "生活技能 · 自动钓鱼",
+  "type": "挂机",
+  "author": "社区",
+  "description": "长时间挂机钓鱼，检测到鱼上钩后自动收杆。",
+  "estMinutes": 60,
+  "requires": {
+    "resolution": "1280x720",
+    "game": "Mabinogi Mobile"
+  },
+  "loop": {
+    "times": 200,
+    "intervalSec": 30,
+    "onError": "retry",
+    "retry": 2
+  },
+  "steps": [
+    {
+      "op": "tap",
+      "x": 420,
+      "y": 620,
+      "desc": "抛竿"
+    },
+    {
+      "op": "wait",
+      "ms": 2000
+    },
+    {
+      "op": "loop",
+      "times": 100,
+      "steps": [
+        {
+          "op": "detect",
+          "region": [
+            500,
+            300,
+            800,
+            620
+          ],
+          "expect": "fish_bite",
+          "timeoutMs": 60000
+        },
+        {
+          "op": "tap",
+          "x": 640,
+          "y": 640,
+          "desc": "收杆"
+        },
+        {
+          "op": "wait",
+          "ms": 1800
+        },
+        {
+          "op": "tap",
+          "x": 420,
+          "y": 620,
+          "desc": "再次抛竿"
+        },
+        {
+          "op": "wait",
+          "ms": 2000
+        }
+      ]
+    }
+  ]
+}

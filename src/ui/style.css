@@ -1,0 +1,378 @@
+﻿/* =====================================================================
+   玛奇M Autopilot — console UI
+   一套半径、一套按钮、一套阴影；白底 + 紫色主色 + 极轻的点阵底纹。
+   ===================================================================== */
+:root{
+  --bg:#F7F5FC;
+  --card:#FFFFFF;
+  --line:#E9E4F6;
+  --line-soft:#F2EEFA;
+  --ink:#1E1733;
+  --ink-2:#635B7C;
+  --ink-3:#9A92B0;
+  --violet:#6D3BF5;
+  --violet-deep:#5527D6;
+  --violet-soft:#F1EBFF;
+  --violet-line:#DFD4FA;
+  --green:#0E9B6C;
+  --green-soft:#E6F7F0;
+  --amber:#B0740B;
+  --amber-soft:#FCF2E2;
+  --red:#D5384A;
+  --red-soft:#FCEAEC;
+
+  --r-win:0px;   /* 直角窗口 */
+  --r-card:14px;
+  --r-ctl:9px;
+  --r-pill:99px;
+
+  --shadow:0 1px 2px rgba(30,23,51,.05), 0 12px 28px -14px rgba(85,39,214,.20);
+  --shadow-hover:0 2px 4px rgba(30,23,51,.06), 0 16px 32px -14px rgba(85,39,214,.28);
+}
+
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;overflow:hidden;
+  font-family:"Microsoft YaHei UI","Segoe UI",system-ui,sans-serif;
+  font-size:13px;line-height:1.5;color:var(--ink);
+  background:var(--bg);
+  -webkit-font-smoothing:antialiased;
+  user-select:none;
+}
+h1,h2,p,dl,dd,dt,ul,ol{margin:0}
+ul,ol{padding:0;list-style:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+svg{display:block;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+input{font:inherit;border:0;background:none;outline:none;color:inherit}
+
+/* ---------- 应用外壳（圆角由窗口区域裁切，这里只负责描边） ---------- */
+.app{
+  height:100vh;display:flex;flex-direction:column;
+  background:
+    radial-gradient(760px 420px at 6% -12%, rgba(109,59,245,.13), transparent 60%),
+    radial-gradient(640px 380px at 98% -4%, rgba(109,59,245,.07), transparent 58%),
+    radial-gradient(rgba(109,59,245,.055) 1px, transparent 1px) 0 0/22px 22px,
+    var(--bg);
+  border:1px solid var(--violet-line);
+  border-radius:var(--r-win);
+  overflow:hidden;
+}
+
+/* ---------- 标题栏 ---------- */
+.titlebar{height:52px;flex:none;display:flex;align-items:center;gap:10px;padding:0 10px 0 16px}
+.brand{display:flex;align-items:center;gap:9px}
+.brand-mark{width:26px;height:26px;border-radius:8px;box-shadow:0 2px 8px rgba(85,39,214,.24)}
+.brand-name{font-size:14px;font-weight:700}
+.brand-sub{font-size:13px;font-weight:600;color:var(--violet);font-family:Bahnschrift,"Microsoft YaHei UI",sans-serif}
+.drag-zone{flex:1;height:100%}
+.win-actions{display:flex;gap:2px}
+.win-btn{width:34px;height:30px;border-radius:8px;display:grid;place-items:center;color:var(--ink-3);transition:background .15s,color .15s}
+.win-btn svg{width:12px;height:12px;stroke-width:1.5}
+.win-btn:hover{background:var(--violet-soft);color:var(--violet-deep)}
+.win-close:hover{background:var(--red);color:#fff}
+
+/* ---------- 骨架 ---------- */
+.body{display:flex;flex:1;min-height:0}
+.rail{width:62px;flex:none;display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 0 16px;border-right:1px solid var(--line-soft)}
+.rail-gap{flex:1}
+.rail-btn{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;color:var(--ink-3);transition:background .16s,color .16s,transform .16s;position:relative}
+.rail-btn svg{width:19px;height:19px;stroke-width:1.55}
+.rail-btn:hover{background:#fff;color:var(--violet);box-shadow:var(--shadow)}
+.rail-btn:active{transform:scale(.96)}
+.rail-btn.is-active{background:var(--violet);color:#fff;box-shadow:0 6px 16px -6px rgba(109,59,245,.8)}
+.rail-btn.is-active:hover{background:var(--violet-deep);color:#fff}
+
+.main{flex:1;min-width:0;display:flex;flex-direction:column;padding:12px 20px 0}
+
+/* ---------- 页面 ---------- */
+.page{display:none;flex:1;min-height:0;flex-direction:column;gap:14px;padding-top:2px}
+.page.is-on{display:flex}
+.page-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex:none}
+.page-head h1{font-size:20px;font-weight:700;letter-spacing:-.01em}
+.page-head p{margin-top:2px;font-size:12.5px;color:var(--ink-2)}
+.head-pills{display:flex;align-items:center;gap:8px;padding-top:2px}
+
+.pill{display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 12px;border-radius:var(--r-pill);background:#fff;border:1px solid var(--line);font-size:12px;color:var(--ink-2)}
+.pill .dot{width:6px;height:6px;border-radius:50%;background:var(--ink-3)}
+.pill.is-game{border-color:var(--violet-line);background:var(--violet-soft);color:var(--violet-deep)}
+.pill.is-game .dot{background:var(--violet);box-shadow:0 0 0 3px rgba(109,59,245,.16)}
+.pill-quiet{color:var(--ink-3);font-family:Bahnschrift,"Microsoft YaHei UI",sans-serif;letter-spacing:.04em}
+
+.split{display:grid;grid-template-columns:minmax(0,1fr) 356px;gap:14px;flex:1;min-height:0}
+.side{display:flex;flex-direction:column;gap:14px;min-height:0}
+.side > .account-card{flex:1}
+.side > .api-card{flex:none}
+
+/* ---------- 卡片 ---------- */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);box-shadow:var(--shadow);display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px 0;flex:none}
+.card-head h2{font-size:13.5px;font-weight:600}
+.count{font-size:11.5px;color:var(--ink-3)}
+.tag{font-size:11px;padding:3px 9px;border-radius:var(--r-pill);background:#F3F0FA;color:var(--ink-2);white-space:nowrap}
+.tag-green{background:var(--green-soft);color:var(--green)}
+.tag-violet{background:var(--violet-soft);color:var(--violet-deep)}
+.tag-amber{background:var(--amber-soft);color:var(--amber)}
+.tag-red{background:var(--red-soft);color:var(--red)}
+
+/* ---------- 按钮 ---------- */
+.btn{height:34px;padding:0 15px;border-radius:var(--r-ctl);font-size:12.5px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:transform .14s,background .16s,box-shadow .16s,border-color .16s}
+.btn:active{transform:translateY(1px)}
+.btn:disabled{opacity:.45;cursor:default;transform:none;box-shadow:none}
+.btn-sm{height:30px;padding:0 12px;font-size:12px;font-weight:500}
+.btn-ico{width:14px;height:14px;stroke-width:1.7}
+.btn-primary{background:var(--violet);color:#fff;box-shadow:0 8px 18px -8px rgba(109,59,245,.9)}
+.btn-primary:hover:not(:disabled){background:var(--violet-deep)}
+.btn-soft{background:#F8F5FE;color:var(--violet-deep);border:1px solid var(--violet-line)}
+.btn-soft:hover:not(:disabled){background:var(--violet-soft);border-color:#CBB9F7}
+.btn-mini{height:28px;padding:0 12px;border-radius:8px;font-size:11.5px;background:#F7F4FE;color:var(--ink-2);border:1px solid var(--line)}
+.btn-mini:hover{background:var(--violet-soft);color:var(--violet-deep);border-color:var(--violet-line)}
+
+/* ---------- 窗口接入 ---------- */
+.scan-bar{display:flex;align-items:center;gap:13px;margin:12px 16px;padding:12px 14px;border-radius:var(--r-ctl);background:#FBFAFE;border:1px solid var(--line-soft);flex:none}
+.scan-icon{width:38px;height:38px;flex:none;border-radius:11px;background:var(--violet-soft);color:var(--violet);display:grid;place-items:center}
+.scan-icon svg{width:21px;height:21px;stroke-width:1.5}
+.scan-icon.is-busy svg{animation:spin 1.4s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.scan-copy{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.scan-copy strong{font-size:12.5px;font-weight:600}
+.scan-copy span{font-size:11.5px;color:var(--ink-3)}
+
+.win-list{flex:1;min-height:0;overflow-y:auto;padding:3px 12px 8px;display:flex;flex-direction:column;gap:5px;
+  -webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 16px),transparent);
+  mask-image:linear-gradient(to bottom,#000 calc(100% - 16px),transparent)}
+.win-list::-webkit-scrollbar,.script-list::-webkit-scrollbar{width:8px}
+.win-list::-webkit-scrollbar-thumb,.script-list::-webkit-scrollbar-thumb{background:#E3DBF6;border-radius:99px}
+.win-item{display:flex;align-items:center;gap:11px;padding:9px 12px;border:1px solid var(--line-soft);border-radius:11px;background:#FCFBFF;cursor:pointer;text-align:left;width:100%;transition:transform .16s,box-shadow .16s,border-color .16s,background .16s}
+.win-item:hover{box-shadow:var(--shadow);border-color:var(--violet-line);background:#fff}
+.win-item.is-selected{border-color:var(--violet);background:var(--violet-soft)}
+.win-glyph{width:32px;height:32px;flex:none;border-radius:9px;display:grid;place-items:center;background:#EFEAF9;color:#7A6E99;font-size:13px;font-weight:700;font-family:Bahnschrift,"Microsoft YaHei UI",sans-serif}
+.win-item.is-game .win-glyph{background:var(--violet);color:#fff}
+.win-main{flex:1;min-width:0}
+.win-main b{display:block;font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.win-main span{display:block;margin-top:1px;font-size:11px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.win-badge{font-size:11px;color:var(--ink-3);padding:2px 8px;border-radius:var(--r-pill);background:#F3F0FA}
+.win-item.is-game .win-badge{background:#fff;color:var(--violet-deep)}
+
+.empty{flex:1;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--ink-3);font-size:12px}
+.empty.is-on{display:flex}
+.empty svg{width:52px;height:44px;stroke:#DBD2EF;stroke-width:1.5}
+.empty-sub{font-size:11.5px;color:#B4ACC6}
+
+.card-foot{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px 12px;border-top:1px solid var(--line-soft);flex:none}
+.foot-note{font-size:11.5px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.foot-actions{display:flex;gap:8px}
+
+.preview{position:relative;margin:11px 16px 0;height:146px;flex:none;border-radius:var(--r-ctl);background:#F8F5FE;border:1px solid var(--line-soft);overflow:hidden}
+.preview img{width:100%;height:100%;object-fit:contain;display:none}
+.preview.has-img img{display:block}
+.preview-empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--ink-3);font-size:11.5px}
+.preview.has-img .preview-empty{display:none}
+.preview-empty svg{width:38px;height:30px;stroke:#DBD2EF;stroke-width:1.5}
+
+.kv{margin:11px 16px 0;display:flex;flex-direction:column;gap:6px}
+/* 卡片内最后一个元素统一留出与左右相同的 16px 内边距，避免贴边 */
+.card > :last-child{margin-bottom:16px}
+.kv div{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.kv dt{font-size:11.5px;color:var(--ink-3);flex:none}
+.kv dd{font-size:12px;color:var(--ink-2);font-family:Bahnschrift,"Microsoft YaHei UI",sans-serif;letter-spacing:.02em;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row-actions{display:flex;gap:8px;margin:14px 16px 16px}
+.target-card .row-actions,.account-card .row-actions{margin-top:auto}
+.row-actions .btn{flex:1}
+.plan-card .row-actions .btn{font-size:12px;padding:0 10px}
+
+.score-row{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:11px 16px 0}
+.score-row strong{font-size:14px;font-weight:600}
+.score{display:flex;align-items:baseline;gap:1px;color:var(--violet)}
+.score span{font-size:21px;font-weight:700;font-family:Bahnschrift,"Microsoft YaHei UI",sans-serif;line-height:1}
+.score em{font-style:normal;font-size:11px;color:var(--ink-3)}
+.meter{height:6px;border-radius:99px;background:#F2EEFA;margin:9px 16px 0;overflow:hidden;flex:none}
+.meter i{display:block;height:100%;width:0;border-radius:99px;background:var(--violet);transition:width .4s ease,background .3s}
+.hint{margin:9px 16px 0;font-size:11px;line-height:1.6;color:var(--ink-3)}
+
+/* ---------- 脚本库 ---------- */
+.search{display:flex;align-items:center;gap:8px;margin:11px 16px;padding:0 11px;height:32px;border-radius:var(--r-ctl);background:#FBFAFE;border:1px solid var(--line-soft);flex:none}
+.search svg{width:14px;height:14px;color:var(--ink-3);flex:none}
+.search input{flex:1;font-size:12px;color:var(--ink);background:none}
+.search input::placeholder{color:#B4ACC6}
+
+.script-list{flex:1;min-height:0;overflow-y:auto;padding:3px 12px 8px;display:flex;flex-direction:column;gap:5px;
+  -webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 14px),transparent);
+  mask-image:linear-gradient(to bottom,#000 calc(100% - 14px),transparent)}
+.script-item{display:flex;align-items:center;gap:11px;padding:9px 12px;border:1px solid var(--line-soft);border-radius:11px;background:#FCFBFF;cursor:pointer;transition:transform .16s,box-shadow .16s,border-color .16s,background .16s}
+.script-item:hover{box-shadow:var(--shadow);border-color:var(--violet-line);background:#fff}
+.script-item.is-on{border-color:var(--violet);background:var(--violet-soft)}
+.check{width:18px;height:18px;flex:none;border-radius:5px;border:1.6px solid #DDD4EF;background:#fff;display:grid;place-items:center;transition:background .15s,border-color .15s}
+.check svg{width:11px;height:11px;stroke:#fff;stroke-width:2.4;opacity:0}
+.script-item.is-on .check{background:var(--violet);border-color:var(--violet)}
+.script-item.is-on .check svg{opacity:1}
+.script-main{flex:1;min-width:0}
+.script-main b{display:block;font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.script-main span{display:block;margin-top:1px;font-size:11px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.script-meta{font-size:11px;color:var(--ink-3);font-family:Bahnschrift,"Microsoft YaHei UI",sans-serif;letter-spacing:.02em;white-space:nowrap}
+
+.plan-card{flex:1}
+.plan-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 16px;border-bottom:1px solid var(--line-soft)}
+.plan-row:last-of-type{border-bottom:0}
+.plan-label{font-size:12px;color:var(--ink-2)}
+.unit{font-size:11px;color:var(--ink-3);margin-left:2px}
+.stepper{display:flex;align-items:center;gap:2px;background:#F8F5FE;border:1px solid var(--line);border-radius:8px;padding:1px}
+.stepper button{width:24px;height:24px;border-radius:6px;font-size:14px;line-height:1;color:var(--violet-deep);display:grid;place-items:center;transition:background .14s}
+.stepper button:hover{background:var(--violet-soft)}
+.stepper span{min-width:30px;text-align:center;font-size:12.5px;font-family:Bahnschrift,"Microsoft YaHei UI",sans-serif;font-weight:600;color:var(--ink)}
+.segmented{display:inline-flex;background:#F8F5FE;border:1px solid var(--line);border-radius:8px;padding:2px;gap:2px}
+.segmented button{height:24px;padding:0 11px;border-radius:6px;font-size:11.5px;color:var(--ink-2);transition:background .15s,color .15s}
+.segmented button:hover{color:var(--violet-deep)}
+.segmented button.is-on{background:#fff;color:var(--violet-deep);font-weight:600;box-shadow:0 1px 3px rgba(85,39,214,.18)}
+
+.queue{margin:12px 16px 0;border-radius:var(--r-ctl);background:#FBFAFE;border:1px solid var(--line-soft);flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.queue-head{display:flex;align-items:center;justify-content:space-between;padding:9px 12px 7px;font-size:11.5px;color:var(--ink-2);border-bottom:1px solid var(--line-soft)}
+.queue-total{font-size:11px;color:var(--ink-3)}
+.queue-list{flex:1;min-height:0;overflow-y:auto;padding:6px 8px 8px;display:flex;flex-direction:column;gap:4px}
+.queue-empty{padding:14px 4px;text-align:center;font-size:11.5px;color:#B4ACC6}
+.queue-item{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;background:#fff;border:1px solid var(--line-soft)}
+.queue-idx{width:17px;height:17px;flex:none;border-radius:5px;background:var(--violet-soft);color:var(--violet-deep);font-size:10.5px;font-weight:700;display:grid;place-items:center;font-family:Bahnschrift,sans-serif}
+.queue-name{flex:1;min-width:0;font-size:11.5px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.queue-time{font-size:10.5px;color:var(--ink-3);font-family:Bahnschrift,sans-serif}
+
+/* ---------- 运行分析 ---------- */
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;flex:none}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);box-shadow:var(--shadow);padding:12px 14px;display:flex;flex-direction:column;gap:2px}
+.tile span{font-size:11.5px;color:var(--ink-3)}
+.tile b{font-size:21px;font-weight:700;font-family:Bahnschrift,"Microsoft YaHei UI",sans-serif;letter-spacing:.01em;line-height:1.25}
+.tile em{font-style:normal;font-size:11px;color:var(--green)}
+
+.chart-card{flex:1}
+.chart{flex:1;min-height:0;padding:6px 10px 10px}
+.chart svg{width:100%;height:100%}
+.chart .grid path{stroke:#F0EBFA;stroke-width:1}
+.chart .area{fill:url(#area);stroke:none}
+.chart .line{fill:none;stroke:var(--violet);stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.chart .grid path{vector-effect:non-scaling-stroke}
+.chart .pt{fill:#fff;stroke:var(--violet);stroke-width:2.4}
+.chart .axis text{fill:#ADA4C2;font-size:10px;font-family:Bahnschrift,sans-serif;stroke:none}
+
+.sessions{flex:1;min-height:0;overflow-y:auto;padding:8px 16px 12px;display:flex;flex-direction:column;gap:9px}
+.session{display:flex;align-items:center;gap:10px}
+.session i{width:7px;height:7px;border-radius:50%;background:var(--green);flex:none}
+.session i.warn{background:var(--amber)}
+.session-main{flex:1;min-width:0}
+.session-main b{display:block;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.session-main span{display:block;font-size:10.5px;color:var(--ink-3);font-family:Bahnschrift,sans-serif;letter-spacing:.02em}
+.session-time{font-size:10.5px;color:var(--ink-3);font-family:Bahnschrift,sans-serif}
+
+.empty-card{flex:1;display:flex;align-items:center;justify-content:center}
+
+/* ---------- 状态栏（参考 DSH 底部条） ---------- */
+.statusbar{
+  height:40px;flex:none;display:flex;align-items:center;justify-content:space-between;
+  margin:12px 0 8px;padding:0 6px;border-top:1px solid var(--line-soft);
+}
+.sb-group{display:flex;align-items:center;gap:2px;min-width:0}
+.sb-right{justify-content:flex-end}
+.sb-item{
+  position:relative;display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 9px;border-radius:7px;
+  font-size:11px;color:var(--ink-3);white-space:nowrap;transition:background .15s,color .15s;cursor:default;
+}
+.sb-item svg{width:13px;height:13px;stroke-width:1.6;opacity:.85}
+.sb-item:hover{background:#F1EBFF;color:var(--violet-deep)}
+.sb-item:hover svg{opacity:1}
+.sb-ver{color:#B9B1CC;font-family:Bahnschrift,sans-serif;letter-spacing:.03em}
+.live-dot{width:6px;height:6px;border-radius:50%;background:var(--violet);box-shadow:0 0 0 3px rgba(109,59,245,.14);flex:none}
+
+/* 悬停提示气泡 */
+.sb-item[data-tip]:hover::after{
+  content:attr(data-tip);position:absolute;bottom:calc(100% + 7px);left:50%;transform:translateX(-50%);
+  background:#221B38;color:#fff;font-size:11px;line-height:1;padding:7px 9px;border-radius:7px;
+  white-space:nowrap;z-index:50;box-shadow:0 6px 18px rgba(20,12,45,.28);pointer-events:none;
+}
+.sb-item[data-tip]:hover::before{
+  content:"";position:absolute;bottom:calc(100% + 2px);left:50%;transform:translateX(-50%) rotate(45deg);
+  width:8px;height:8px;background:#221B38;border-radius:2px;z-index:49;pointer-events:none;
+}
+
+/* ---------- 窗口接入底部：远程控制 + 挂机引擎 ---------- */
+.bottom-strip{display:grid;grid-template-columns:300px minmax(0,1fr);gap:14px;height:116px;flex:none}
+.bottom-strip .card{padding-bottom:0}
+.api-url{margin:7px 16px 0;font-family:Bahnschrift,"Microsoft YaHei UI",sans-serif;font-size:13px;color:var(--violet-deep);letter-spacing:.02em}
+.api-token{margin:6px 16px 13px;font-size:10.5px;color:var(--ink-3);letter-spacing:.04em}
+.engine-line{display:flex;align-items:baseline;justify-content:space-between;margin:8px 16px 0;font-size:12.5px;color:var(--ink-2)}
+.engine-pct{font-family:Bahnschrift,"Microsoft YaHei UI",sans-serif;font-weight:700;color:var(--violet)}
+.engine-foot{margin:auto 16px 11px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.engine-meta{font-size:11px;color:var(--ink-3)}
+.engine-actions{display:flex;gap:6px}
+/* ---------- 循环次数：无限开关 ---------- */
+.plan-ctl{display:flex;align-items:center;gap:6px;margin-left:auto}
+.toggle-chip{height:26px;padding:0 10px;border-radius:8px;font-size:11.5px;color:var(--ink-2);
+  background:#F8F5FE;border:1px solid var(--line);transition:background .15s,color .15s,border-color .15s}
+.toggle-chip:hover{border-color:var(--violet-line);color:var(--violet-deep)}
+.toggle-chip.is-on{background:var(--violet);border-color:var(--violet);color:#fff;font-weight:600}
+.stepper.is-off{opacity:.45;pointer-events:none}
+
+/* ---------- 执行队列拖拽 ---------- */
+.queue-item{cursor:grab;transition:box-shadow .15s,opacity .15s}
+.queue-item:active{cursor:grabbing}
+.queue-item.dragging{opacity:.45}
+.queue-item.drop-target{box-shadow:0 0 0 1.5px var(--violet) inset}
+/* ---------- 全局 loading（HERMES 乱码动画 · 主题紫） ---------- */
+.boot{
+  position:fixed;inset:0;z-index:200;display:grid;place-items:center;
+  background:#FFFFFF;
+  transition:opacity .30s ease, visibility .30s;
+}
+.boot.is-off{opacity:0;visibility:hidden;pointer-events:none}
+.boot-text{
+  font-family:"Cascadia Mono","Consolas","SFMono-Regular",monospace;
+  font-size:14px;font-weight:700;letter-spacing:.32em;
+  color:var(--violet);white-space:pre;text-indent:.32em;
+}
+
+/* ---------- 账号状态：HUD 字段 ---------- */
+.account-kv{margin:10px 16px 0;gap:5px}
+.account-kv dd{font-size:12px}
+.ready-row{display:flex;align-items:center;gap:7px;margin:11px 16px 0;font-size:11.5px;color:var(--ink-3)}
+.ready-dot{width:7px;height:7px;border-radius:50%;background:#C9C2DA}
+.ready-row.is-ready{color:var(--green);font-weight:600}
+.ready-row.is-ready .ready-dot{background:var(--green);box-shadow:0 0 0 3px rgba(15,157,110,.14)}
+.ready-row.is-no{color:var(--amber)}
+.ready-row.is-no .ready-dot{background:var(--amber)}
+
+/* ---------- 窗口接入页：左列（检测 + 远程控制） ---------- */
+.col-left{display:flex;flex-direction:column;gap:14px;min-width:0;min-height:0}
+.col-left > .scan-card{flex:1;min-height:0}
+.col-left > .api-card{flex:none}
+.api-card .api-line{display:flex;align-items:center;gap:12px;padding:11px 16px;min-width:0}
+.api-card .api-line h2{font-size:12.5px;font-weight:700;letter-spacing:.02em;color:var(--ink);white-space:nowrap}
+.api-card .api-url{font-size:12px;color:var(--violet-deep);letter-spacing:.02em;white-space:nowrap}
+.api-card .api-token{font-size:10.5px;color:var(--ink-3);letter-spacing:.04em;white-space:nowrap;margin-left:auto}
+.api-card .tag{flex:none}
+.side > .account-card{flex:1;min-height:0}
+.side > .account-card{display:flex;flex-direction:column}
+.side > .account-card .row-actions{margin-top:auto}
+
+/* 未就绪时锁住的导航项 */
+.rail-btn:disabled{opacity:.32;cursor:not-allowed}
+.rail-btn:disabled:hover{background:transparent;color:var(--ink-3)}
+/* 账号状态：两个次要按钮一行，主按钮占满一行 */
+.account-card .row-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:auto}
+
+/* 账号状态：局部 loading（校验/读取时显示） */
+.acc-loading{display:none;align-items:center;gap:8px;margin:8px 16px 0;font-size:12px;color:var(--violet-deep)}
+.account-card.is-busy .acc-loading{display:flex}
+.account-card.is-busy .account-kv{opacity:.45}
+.acc-spin{
+  width:13px;height:13px;border-radius:50%;
+  border:2px solid rgba(109,59,245,.25);border-top-color:var(--violet);
+  animation:accSpin .8s linear infinite;
+}
+@keyframes accSpin{to{transform:rotate(360deg)}}
+
+.ready-row.is-fail{color:#D14343;font-weight:600}
+.ready-row.is-fail .ready-dot{background:#D14343}
+
+/* 运行状态卡 */
+.run-card .run-task{margin:4px 16px 8px;font-size:13px;font-weight:600;color:var(--ink)}
+.run-card .progress{margin:0 16px;height:6px;border-radius:3px;background:var(--violet-50);overflow:hidden}
+.run-card .progress-bar{height:100%;width:0;background:var(--violet);transition:width .3s ease}
+.run-card .run-meta{display:flex;justify-content:space-between;margin:6px 16px 12px;font-size:11px;color:var(--ink-3)}
+.run-card .row-actions{display:grid;grid-template-columns:1fr 1fr}

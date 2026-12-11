@@ -1,0 +1,63 @@
+{
+  "format": "mmap",
+  "version": 1,
+  "id": "world-boss",
+  "name": "野外 BOSS · 轮巡",
+  "type": "战斗",
+  "author": "社区",
+  "description": "在三个刷新点轮巡，检测到 BOSS 后切换输出循环。",
+  "estMinutes": 35,
+  "requires": {
+    "resolution": "1280x720",
+    "game": "Mabinogi Mobile"
+  },
+  "loop": {
+    "times": 40,
+    "intervalSec": 30,
+    "onError": "retry",
+    "retry": 2
+  },
+  "steps": [
+    {
+      "op": "loop",
+      "times": 3,
+      "steps": [
+        {
+          "op": "tap",
+          "x": 320,
+          "y": 420,
+          "desc": "刷新点 1"
+        },
+        {
+          "op": "wait",
+          "ms": 5000
+        },
+        {
+          "op": "detect",
+          "region": [
+            300,
+            100,
+            1000,
+            300
+          ],
+          "expect": "boss_hp_bar",
+          "timeoutMs": 2000
+        },
+        {
+          "op": "tap",
+          "x": 600,
+          "y": 700,
+          "desc": "输出循环"
+        },
+        {
+          "op": "wait",
+          "ms": 4000
+        }
+      ]
+    },
+    {
+      "op": "log",
+      "message": "轮巡结束"
+    }
+  ]
+}
