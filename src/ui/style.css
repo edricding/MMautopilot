@@ -1105,3 +1105,6 @@ body.is-dock .dock-log-head { margin: 6px 0 6px !important; }
   border-color: var(--red) !important;
 }
 .btn.is-stop:hover { background: #B92E40 !important; }
+/* --- engine tag states --- */
+.tag-live { background: rgba(14,155,108,.10) !important; color: var(--green) !important; }
+.tag-warn { background: rgba(176,116,11,.10) !important; color: var(--amber) !important; }

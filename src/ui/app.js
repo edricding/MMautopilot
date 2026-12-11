@@ -126,14 +126,16 @@ function renderEngine() {
   if (!el.engineState) return;                 // 本页不再显示挂机引擎
   const e = S.engine || {};
   const map = { idle: ['空闲', ''], running: ['挂机中', 'tag-violet'], paused: ['已暂停', 'tag-amber'], done: ['已完成', 'tag-green'], completed: ['已完成', 'tag-green'], stopped: ['已停止', 'tag-amber'], error: ['异常', 'tag-red'] };
-  const m = map[e.state] || map.idle;
-  el.engineState.textContent = m[0];
-  el.engineState.className = 'tag ' + m[1];
-  el.engineTask.textContent = e.state === 'idle' ? '未选择任务' : (e.task || '—');
+  const running = e.state === 'running';
+  const paused = e.state === 'paused';
+  el.engineState.textContent = running ? '运行中' : (paused ? '暂停中' : '未启动');
+  el.engineState.className = 'tag' + (running ? ' tag-live' : (paused ? ' tag-warn' : ''));
   el.enginePct.textContent = (e.progress || 0) + '%';
   el.engineBar.style.width = (e.progress || 0) + '%';
   el.engineBar.style.background = e.state === 'completed' ? 'var(--green)' : 'var(--violet)';
-  const secs = e.elapsed || 0; el.engineMeta.textContent = (e.rounds || 0) + ' 轮 · ' + Math.floor(secs / 60) + ':' + ('0' + (secs % 60)).slice(-2) + (e.message ? ' · ' + e.message : '');
+  const secs = e.elapsed || 0;
+  const mm = Math.floor(secs / 60), ss = ('0' + (secs % 60)).slice(-2);
+  el.engineMeta.textContent = '第 ' + (e.rounds || 0) + ' 轮 · ' + ('0' + mm).slice(-2) + ':' + ss;
 }
 
 function renderList() {
