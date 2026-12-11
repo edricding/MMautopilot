@@ -152,7 +152,7 @@ namespace HermesLite
             MinHeight = 720;
             Width = 1260;
             Height = 880;
-            Title = "MMautopilot";
+            Title = "MMAutopilot";
             Background = new SolidColorBrush(Color.FromRgb(0xF7, 0xF5, 0xFC));
             try
             {

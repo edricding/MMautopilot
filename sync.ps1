@@ -1,4 +1,4 @@
-# MMautopilot 一键同步脚本
+# MMAutopilot 一键同步脚本
 # 用法:
 #   .\sync.ps1                      自动生成提交信息并推送
 #   .\sync.ps1 "fix: 修复面板读取"   使用指定提交信息

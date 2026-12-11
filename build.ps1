@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 
-# MMautopilot 编译脚本
+# MMAutopilot 编译脚本
 # 不需要 Visual Studio / MSBuild，直接用系统自带的 .NET Framework 编译器
 
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -9,7 +9,7 @@ $wpf  = Join-Path $fw 'WPF'
 $csc  = Join-Path $fw 'csc.exe'
 $lib  = Join-Path $here 'lib'
 $bin  = Join-Path $here 'bin'
-$out  = Join-Path $bin 'MMautopilot.exe'
+$out  = Join-Path $bin 'MMAutopilot.exe'
 
 if (-not (Test-Path $csc)) {
   throw "找不到 csc.exe: $csc (需要 .NET Framework 4.x)"
@@ -136,4 +136,4 @@ Copy-Item (Join-Path $here 'src\ui') (Join-Path $bin 'ui') -Recurse -Force
 
 $kb = [math]::Round((Get-Item $out).Length / 1KB)
 Write-Host ('OK -> ' + $out + '  (' + $kb + ' KB)') -ForegroundColor Green
-Write-Host '运行: 进入 bin 目录执行 MMautopilot.exe' -ForegroundColor DarkGray
+Write-Host '运行: 进入 bin 目录执行 MMAutopilot.exe' -ForegroundColor DarkGray

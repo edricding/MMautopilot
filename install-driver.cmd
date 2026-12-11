@@ -5,5 +5,5 @@ echo Installing Interception driver...
 echo.
 install-interception.exe /install
 echo.
-echo Done. If it says SUCCESS, reboot, then run MMautopilot.exe
+echo Done. If it says SUCCESS, reboot, then run MMAutopilot.exe
 pause

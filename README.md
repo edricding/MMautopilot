@@ -1,4 +1,4 @@
-# MMautopilot
+# MMAutopilot
 
 玛奇M（Mabinogi Mobile）桌面挂机助手 —— **C# / WPF / WebView2**，纯本地、无注入、不碰游戏协议。
 
@@ -85,7 +85,7 @@
 .\build.ps1
 ```
 
-产物在 `bin\MMautopilot.exe`，并把 `ui / templates / scripts / lib / ocr.ps1` 一并复制过去。
+产物在 `bin\MMAutopilot.exe`，并把 `ui / templates / scripts / lib / ocr.ps1` 一并复制过去。
 
 **依赖**：
 

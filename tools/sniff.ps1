@@ -1,4 +1,4 @@
-# MMautopilot packet sniffer (WinDivert, sniff mode). Requires Administrator.
+# MMAutopilot packet sniffer (WinDivert, sniff mode). Requires Administrator.
 param(
   [string]$Out = 'capture.txt',
   [int]$Seconds = 60,

@@ -3,10 +3,10 @@ setlocal enableextensions
 chcp 437 >nul
 cd /d "%~dp0"
 
-title MMautopilot Packet Capture
+title MMAutopilot Packet Capture
 
 echo ==================================================
-echo   MMautopilot packet capture (needs Administrator)
+echo   MMAutopilot packet capture (needs Administrator)
 echo ==================================================
 echo.
 
@@ -21,7 +21,7 @@ echo The script will open the currency panel 3 times by itself.
 echo.
 echo Requirements:
 echo   - Game is on the main screen (not inside a menu)
-echo   - MMautopilot.exe is running and bound
+echo   - MMAutopilot.exe is running and bound
 echo.
 echo Starting in 3 seconds...
 timeout /t 3 /nobreak >nul

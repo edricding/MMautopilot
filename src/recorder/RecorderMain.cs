@@ -43,7 +43,7 @@ namespace MMRecorder
     }
 
     /// <summary>
-    /// MMRecorder —— 独立录制工具，界面与 MMautopilot 完全同一套（同 style.css / 同 token）。
+    /// MMRecorder —— 独立录制工具，界面与 MMAutopilot 完全同一套（同 style.css / 同 token）。
     /// </summary>
     public class RecorderWindow : Window
     {
@@ -211,7 +211,7 @@ namespace MMRecorder
 
                 StartTick();
 
-                // 霓虹光晕（与 MMautopilot 同款）：独立透明层贴在窗口下面
+                // 霓虹光晕（与 MMAutopilot 同款）：独立透明层贴在窗口下面
                 ApplyFrameStyle();
                 _glow = new GlowWindow();
                 _glow.Show();
@@ -709,7 +709,7 @@ namespace MMRecorder
 
     /// <summary>
     /// 霓虹光晕窗口：透明分层窗口，贴在主窗口正下方，紫色辉光溢出到桌面。
-    /// 与 MMautopilot 的 GlowWindow 完全一致。
+    /// 与 MMAutopilot 的 GlowWindow 完全一致。
     /// </summary>
     public class GlowWindow : Window
     {
