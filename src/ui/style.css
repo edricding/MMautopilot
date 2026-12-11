@@ -1080,3 +1080,17 @@ body.is-dock .dock-grip { height: 12px; margin: 0 0 2px !important; }
 body.is-dock .dock-grip::before { top: 6px; }
 body.is-dock .dock-log-head { margin: 4px 0 6px !important; }
 body.is-dock .dock-log-head .dock-h2 { font-size: 10px; letter-spacing: .04em; }
+/* --- dock log spacing v3 --- */
+/* 分隔线上移：与上方按钮区的间隔收紧 */
+body.is-dock .dock-log-block { margin: 6px 0 6px !important; }
+body.is-dock .dock-grip { height: 10px; margin: 0 0 0 !important; }
+/* 分隔线在把手中线 */
+body.is-dock .dock-grip::before { top: 5px; }
+/* 紫色拖动提示条覆盖在线上，居中 */
+body.is-dock .dock-grip::after {
+  top: 3.5px; height: 3px; width: 44px; border-radius: 2px;
+}
+body.is-dock .dock-grip:hover::after,
+body.is-dock .dock-grip:focus-visible::after { width: 64px; }
+/* 标题紧贴分隔线下方 */
+body.is-dock .dock-log-head { margin: 6px 0 6px !important; }
