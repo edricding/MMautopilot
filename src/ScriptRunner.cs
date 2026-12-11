@@ -12,11 +12,28 @@ namespace HermesLite
     /// 支持 tap / swipe / wait / detect / log / loop / branch。
     /// 在后台线程运行，可暂停/继续/停止。
     /// </summary>
+    /// <summary>脚本运行中向用户发起的单选请求（弹窗），脚本阻塞等待结果。</summary>
+    public class AskRequest
+    {
+        public string Id = "";
+        public string Title = "";
+        public string Desc = "";
+        public System.Collections.Generic.List<string> Labels = new System.Collections.Generic.List<string>();
+        public System.Collections.Generic.List<string> Values = new System.Collections.Generic.List<string>();
+        public int Default = 0;
+        public int Result = -1;          // -1 未选择 / -2 取消
+        internal readonly ManualResetEvent Gate = new ManualResetEvent(false);
+    }
+
     public class ScriptRunner
     {
         public enum State { Idle, Running, Paused, Stopped, Done, Error }
 
         public event Action<string> Logged;
+        public event Action<AskRequest> Asked;
+
+        private AskRequest _ask;
+        private readonly Dictionary<string, string> _vars = new Dictionary<string, string>();
         public event Action Changed;
 
         private State _state = State.Idle;
@@ -53,6 +70,32 @@ namespace HermesLite
         {
             var h = Changed;
             if (h != null) h();
+        }
+
+        /// <summary>UI 侧：用户确认了某项。</summary>
+        public void AnswerAsk(int index)
+        {
+            var a = _ask;
+            if (a == null) return;
+            a.Result = index;
+            a.Gate.Set();
+        }
+
+        /// <summary>UI 侧：用户取消（且停止整个脚本）。</summary>
+        public void CancelAsk()
+        {
+            var a = _ask;
+            if (a == null) return;
+            a.Result = -2;
+            _stop = true;
+            a.Gate.Set();
+        }
+
+        /// <summary>读取脚本变量（ask 的结果等）。</summary>
+        public string Var(string key)
+        {
+            string v;
+            return _vars.TryGetValue(key, out v) ? v : "";
         }
 
         public void Pause()
@@ -225,6 +268,76 @@ namespace HermesLite
                         }
                         break;
 
+                    case "ask":
+                        {
+                            var req = new AskRequest();
+                            req.Id = Str(step, "id", "choice");
+                            req.Title = Str(step, "title", "请选择");
+                            req.Desc = Str(step, "desc", "");
+                            req.Default = (int)Num(step, "default", 0);
+                            System.Collections.Generic.List<object> opts = GetList(step, "options");
+                            if (opts != null)
+                            {
+                                for (int k = 0; k < opts.Count; k++)
+                                {
+                                    var o = opts[k] as Dictionary<string, object>;
+                                    if (o == null) { req.Labels.Add(Convert.ToString(opts[k])); req.Values.Add(Convert.ToString(opts[k])); continue; }
+                                    req.Labels.Add(Str(o, "label", Convert.ToString(k + 1)));
+                                    req.Values.Add(Str(o, "value", Str(o, "label", "")));
+                                }
+                            }
+                            if (req.Labels.Count == 0) { Emit("ask 步骤没有选项，跳过"); break; }
+
+                            _ask = req;
+                            Emit("等待选择：" + req.Title);
+                            var handler = Asked;
+                            if (handler != null) handler(req);
+
+                            // 阻塞等待用户响应（可被停止打断）
+                            while (!req.Gate.WaitOne(200))
+                            {
+                                if (_stop) { _ask = null; return; }
+                            }
+                            _ask = null;
+
+                            if (req.Result == -2) { _stop = true; Emit("用户取消，脚本停止"); return; }
+                            if (req.Result < 0 || req.Result >= req.Values.Count) { _stop = true; Emit("没有有效选择，脚本停止"); return; }
+
+                            _vars["ask_" + req.Id] = req.Values[req.Result];
+                            _vars["ask_" + req.Id + "_idx"] = req.Result.ToString();
+                            Emit("已选择：" + req.Labels[req.Result]);
+                        }
+                        break;
+
+                    case "key":
+                        {
+                            string k = Str(step, "key", "");
+                            if (k.Length > 0) KeyPress(k);
+                        }
+                        break;
+
+                    case "scroll":
+                        {
+                            Scroll((int)Num(step, "x", 0), (int)Num(step, "y", 0),
+                                   (int)Num(step, "delta", -120), (int)Num(step, "times", 1));
+                        }
+                        break;
+
+                    case "scrollto":
+                        {
+                            // 把列表滚到顶部：先向上滚多次，再向下滚 index 次，最后点固定行
+                            int up = (int)Num(step, "up", 10);
+                            int x = (int)Num(step, "x", 0), y = (int)Num(step, "y", 0);
+                            Scroll(x, y, -120, up);
+                            Sleep(300);
+                            string idxStr = Str(step, "indexVar", "");
+                            int idx = 0;
+                            if (idxStr.Length > 0) int.TryParse(Var(idxStr), out idx);
+                            if (idx > 0) { Scroll(x, y, 120, idx); Sleep(300); }
+                            Tap((int)Num(step, "tapX", 0), (int)Num(step, "tapY", 0), "选择列表项");
+                        }
+                        break;
+
                     case "branch":
                         {
                             bool ok = Detect(step);
@@ -237,6 +350,47 @@ namespace HermesLite
                         Emit("未知指令：" + op);
                         break;
                 }
+            }
+        }
+
+        // ---------------- 键盘 / 滚轮 ----------------
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool ClientToScreen(IntPtr hWnd, ref Point pt);
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool SetCursorPos(int x, int y);
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern void mouse_event(uint flags, uint dx, uint dy, int data, UIntPtr extra);
+
+        private const uint WM_KEYDOWN = 0x0100, WM_KEYUP = 0x0101;
+        private const uint MOUSEEVENTF_WHEEL = 0x0800;
+
+        /// <summary>向游戏窗口发一个按键（单字符，如 "c"）。</summary>
+        private void KeyPress(string key)
+        {
+            if (_hwnd == IntPtr.Zero) return;
+            char ch = key[0];
+            int vk = char.IsLetter(ch) ? char.ToUpperInvariant(ch) : (int)ch;
+            Jitter(120, 260);
+            PostMessage(_hwnd, WM_KEYDOWN, (IntPtr)vk, IntPtr.Zero);
+            Sleep(60);
+            PostMessage(_hwnd, WM_KEYUP, (IntPtr)vk, IntPtr.Zero);
+            Emit("按键：" + key);
+        }
+
+        /// <summary>鼠标移到窗口内坐标后滚动滚轮（delta<0 向下）。</summary>
+        private void Scroll(int x, int y, int delta, int times)
+        {
+            Point pt = new Point(x, y);
+            ClientToScreen(_hwnd, ref pt);
+            SetCursorPos(pt.X, pt.Y);
+            Sleep(80);
+            for (int i = 0; i < Math.Abs(times); i++)
+            {
+                mouse_event(MOUSEEVENTF_WHEEL, 0, 0, delta, UIntPtr.Zero);
+                Sleep(120);
             }
         }
 

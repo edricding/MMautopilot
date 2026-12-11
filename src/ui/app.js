@@ -288,6 +288,7 @@ if (webview) {
     if (!d || !d.t) return;
     if (d.t === 'preview') { el.previewImg.src = d.img; el.preview.classList.add('has-img'); return; }
     if (d.t === 'status') onStatus(d);
+    if (d.t === 'ask') showAsk(d);
   });
 }
 
@@ -961,3 +962,57 @@ renderStatusbarBinding();
   setInterval(sync, 300);
   sync();
 })();
+
+/* ================= 脚本选择弹窗 ================= */
+let _askReq = null;
+
+function showAsk(req) {
+  _askReq = req || {};
+  const mask = $('ask');
+  const sel = $('ask-select');
+  if (!mask || !sel) return;
+  $('ask-title').textContent = _askReq.title || '请选择';
+  const desc = $('ask-desc');
+  if (desc) {
+    desc.textContent = _askReq.desc || '';
+    desc.style.display = _askReq.desc ? '' : 'none';
+  }
+  sel.innerHTML = '';
+  (_askReq.options || []).forEach(function (o, i) {
+    const opt = document.createElement('option');
+    opt.value = String(i);
+    opt.textContent = o.label || String(i + 1);
+    sel.appendChild(opt);
+  });
+  sel.selectedIndex = Math.min(Math.max(0, _askReq.default || 0), Math.max(0, sel.options.length - 1));
+  mask.hidden = false;
+  setTimeout(function () { try { sel.focus(); } catch (e) {} }, 30);
+}
+
+function closeAsk() {
+  const mask = $('ask');
+  if (mask) mask.hidden = true;
+  _askReq = null;
+}
+
+function initAsk() {
+  const ok = $('ask-ok'), cancel = $('ask-cancel'), sel = $('ask-select');
+  if (ok) ok.addEventListener('click', function () {
+    if (!_askReq) return;
+    const i = sel ? sel.selectedIndex : 0;
+    const req = _askReq;
+    closeAsk();
+    post('askok:' + (i < 0 ? 0 : i));
+  });
+  if (cancel) cancel.addEventListener('click', function () {
+    closeAsk();
+    post('askcancel');
+  });
+  document.addEventListener('keydown', function (e) {
+    const mask = $('ask');
+    if (!mask || mask.hidden) return;
+    if (e.key === 'Escape') { e.preventDefault(); if (cancel) cancel.click(); }
+    if (e.key === 'Enter') { e.preventDefault(); if (ok) ok.click(); }
+  });
+}
+initAsk();

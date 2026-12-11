@@ -453,5 +453,24 @@
   </div>
 </div>
 <script src="app.js"></script>
+<div class="ask-mask" id="ask" hidden>
+  <div class="ask-card" role="dialog" aria-modal="true" aria-labelledby="ask-title">
+    <div class="ask-head">
+      <h2 id="ask-title">请选择</h2>
+    </div>
+    <p class="ask-desc" id="ask-desc"></p>
+    <label class="ask-field" for="ask-select">
+      <span class="ask-label">选项</span>
+      <div class="ask-select-wrap">
+        <select id="ask-select"></select>
+        <svg class="ask-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5L6 7.5L9 4.5"/></svg>
+      </div>
+    </label>
+    <div class="ask-actions">
+      <button class="btn btn-soft" id="ask-cancel" type="button">取消</button>
+      <button class="btn btn-primary" id="ask-ok" type="button">确认</button>
+    </div>
+  </div>
+</div>
 </body>
 </html>

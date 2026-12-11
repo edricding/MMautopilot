@@ -397,6 +397,7 @@ namespace HermesLite
 
             _runner = new ScriptRunner();
             _runner.Logged += delegate(string m) { Log(m); };
+            _runner.Asked += delegate(AskRequest req) { OnUi(delegate { PushAsk(req); }); };
             _runner.Changed += delegate { OnUi(delegate { PushStatus(); }); };
             _engine = new AutopilotEngine(_win.Dispatcher);
             _engine.Changed += delegate(EngineStatus s) { PushStatus(); };
@@ -464,6 +465,8 @@ namespace HermesLite
                     case "pause": PauseScript(); break;
                     case "resume": PauseScript(); break;
                     case "stop": StopScript(); break;
+                    case "askok": { int ix = 0; int.TryParse(arg, out ix); _runner.AnswerAsk(ix); break; }
+                    case "askcancel": _runner.CancelAsk(); break;
                     case "status": PushStatus(); break;
                     case "import": ImportScripts(); break;
                     case "folder": ScriptStore.OpenFolder(); Log("已打开脚本库文件夹"); break;
@@ -1292,6 +1295,31 @@ namespace HermesLite
         }
 
         // ---------------- 挂机引擎 ----------------
+        /// <summary>把脚本的「选择请求」推给页面弹窗。</summary>
+        /// <summary>把脚本的「选择请求」推给页面弹窗。</summary>
+        private void PushAsk(AskRequest req)
+        {
+            try
+            {
+                var sb = new StringBuilder();
+                sb.Append("{\"t\":\"ask\",\"id\":\"").Append(Esc(req.Id))
+                  .Append("\",\"title\":\"").Append(Esc(req.Title))
+                  .Append("\",\"desc\":\"").Append(Esc(req.Desc))
+                  .Append("\",\"default\":").Append(req.Default)
+                  .Append(",\"options\":[");
+                for (int i = 0; i < req.Labels.Count; i++)
+                {
+                    if (i > 0) sb.Append(',');
+                    sb.Append("{\"label\":\"").Append(Esc(req.Labels[i]))
+                      .Append("\",\"value\":\"").Append(Esc(i < req.Values.Count ? req.Values[i] : ""))
+                      .Append("\"}");
+                }
+                sb.Append("]}");
+                Post(sb.ToString());
+            }
+            catch (Exception ex) { Log("推送选择请求失败：" + ex.Message); }
+        }
+
         private void StartEngine(string id)
         {
             if (_bound == null) { Log("请先绑定游戏窗口"); return; }
