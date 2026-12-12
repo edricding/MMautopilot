@@ -1255,3 +1255,55 @@ body.is-dock .dock-actions { grid-template-columns: 1fr !important; }
 .stepper-input:hover { background: var(--line-soft); }
 .stepper-input:focus { background: #fff; box-shadow: 0 0 0 2px var(--violet-line); }
 .stepper-input[readonly] { color: var(--violet-deep); }
+
+/* ================= 脚本库：刷新按钮 + 快捷键提示 ================= */
+.head-right { display: flex; align-items: center; gap: 10px; }
+
+.btn-refresh {
+  width: 30px; height: 30px;
+  display: grid; place-items: center;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--card);
+  color: var(--ink-3);
+  cursor: pointer;
+  transition: color .16s ease, border-color .16s ease, background .16s ease, transform .12s ease;
+}
+.btn-refresh svg {
+  width: 14px; height: 14px;
+  fill: none; stroke: currentColor; stroke-width: 1.6;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.btn-refresh:hover { color: var(--violet-deep); border-color: var(--violet-line); background: var(--violet-soft); }
+.btn-refresh:active { transform: scale(.94); }
+.btn-refresh:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+.btn-refresh.is-busy { color: var(--violet-deep); border-color: var(--violet-line); }
+.btn-refresh.is-busy svg { animation: rescan-spin .7s linear infinite; }
+.btn-refresh.is-done svg { animation: rescan-pop .34s ease; }
+
+@keyframes rescan-spin { to { transform: rotate(360deg); } }
+@keyframes rescan-pop { 0% { transform: scale(1); } 45% { transform: scale(1.22); } 100% { transform: scale(1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-refresh.is-busy svg, .btn-refresh.is-done svg { animation: none; }
+}
+
+.keys-hint {
+  display: flex; align-items: center; flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 0;
+  font-size: 11px;
+  color: var(--ink-3);
+}
+.keys-hint span { color: var(--line); }
+.keys-hint kbd {
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--violet-deep);
+  background: var(--violet-soft);
+  border: 1px solid var(--violet-line);
+  border-radius: 6px;
+  padding: 1px 6px;
+}

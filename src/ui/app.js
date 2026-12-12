@@ -535,19 +535,48 @@ searchInput.addEventListener('input', renderScripts);
 
 $('btn-import').addEventListener('click', () => postLoading('rescan'));
 
-runBtn.addEventListener('click', () => {
-  const engine = S.engine || {};
-  const running = engine.state === 'running' || engine.state === 'paused';
-  if (running) {
-    post('stop');
-    toast('已请求停止');
-    return;
-  }
+/* 脚本库刷新：点一下转一圈，完成后弹一下 */
+const rescanBtn = $('btn-rescan');
+if (rescanBtn) {
+  rescanBtn.addEventListener('click', function () {
+    if (rescanBtn.classList.contains('is-busy')) return;
+    rescanBtn.classList.add('is-busy');
+    post('rescan');
+    setTimeout(function () {
+      rescanBtn.classList.remove('is-busy');
+      rescanBtn.classList.add('is-done');
+      setTimeout(function () { rescanBtn.classList.remove('is-done'); }, 420);
+      const n = (S.scripts || []).length;
+      toast('脚本列表已刷新 · ' + n + ' 个脚本');
+    }, 620);
+  });
+}
+
+/* 开始 / 停止挂机：按钮、小窗、F7 / F8 共用同一套逻辑 */
+function startFarming() {
+  if (isEngineRunning()) { toast('已经在挂机中了'); return; }
   if (!S.ready) { toast('请先在「窗口接入」完成校验'); return; }
   if (selectedScripts.length === 0) { toast('请先选择脚本'); return; }
-  const loops = PLAN.infinite ? 9999 : PLAN.loops;
-  post('queue:' + selectedScripts.join(';') + '|' + loops + '|' + PLAN.gap + '|' + PLAN.retry + '|' + PLAN.order);
+  const loops = PLAN.infinite ? 9999 : PlanValue('loops');
+  post('queue:' + selectedScripts.join(';') + '|' + loops + '|' + PlanValue('gap') + '|' + PlanValue('retry') + '|' + PLAN.order);
   toast('已启动 · ' + selectedScripts.length + ' 个脚本');
+}
+
+function stopFarming() {
+  if (!isEngineRunning()) { toast('当前没有在挂机'); return; }
+  post('stop');
+  toast('已请求停止');
+}
+
+/* C# 热键回调入口 */
+window.__hotkey = function (action) {
+  if (action === 'start') startFarming();
+  else if (action === 'stop') stopFarming();
+};
+
+runBtn.addEventListener('click', () => {
+  if (isEngineRunning()) stopFarming();
+  else startFarming();
 });
 
 /* ================= 运行分析 ================= */
@@ -847,10 +876,8 @@ function renderDock() {
 
   const run = $('dock-run');
   if (run) run.addEventListener('click', function () {
-    if (isEngineRunning()) { post('stop'); return; }
-    if (!S.ready || selectedScripts.length === 0) return;
-    const loops = PLAN.infinite ? 9999 : PlanValue('loops');
-    post('queue:' + selectedScripts.join(';') + '|' + loops + '|' + PlanValue('gap') + '|' + PlanValue('retry') + '|' + PLAN.order);
+    if (isEngineRunning()) stopFarming();
+    else startFarming();
   });
 
   document.querySelectorAll('.dock-step button').forEach(function (b) {

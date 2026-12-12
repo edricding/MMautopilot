@@ -222,6 +222,8 @@ namespace HermesLite
                 core.WebMessageReceived += OnWebMessage;
 
                 _bridge = new Bridge(this, core);
+                try { _bridge.InitHotkeys(new System.Windows.Interop.WindowInteropHelper(this).Handle); }
+                catch (Exception hkEx) { Program.L("hotkey init failed: " + hkEx.Message); }
                 core.NavigationCompleted += OnNavigationCompleted;
         int port = _bridge != null ? _bridge.ApiPort : 0;
                 Program.L("navigate: port=" + port + " ui=" + ui);
@@ -417,6 +419,10 @@ namespace HermesLite
     public class Bridge
     {
         private readonly MainWindow _win;
+        private IntPtr _hotkeyHwnd = IntPtr.Zero;
+        private bool _cursorClipped;
+        private bool _clipErrLogged;
+        private System.Windows.Threading.DispatcherTimer _clipTimer;
         private readonly CoreWebView2 _core;
         private readonly List<WindowInfo> _windows = new List<WindowInfo>();
         private readonly List<string> _events = new List<string>();
@@ -464,6 +470,12 @@ namespace HermesLite
             _runner.Logged += delegate(string m) { Log(m); };
             _runner.Asked += delegate(AskRequest req) { OnUi(delegate { PushAsk(req); }); };
             _runner.Changed += delegate { OnUi(delegate { PushStatus(); MaybeAdvanceQueue(); }); };
+            _clipTimer = new System.Windows.Threading.DispatcherTimer();
+            _clipTimer.Interval = TimeSpan.FromMilliseconds(250);
+            _clipTimer.Tick += delegate { SyncCursorClip(); };
+            _clipTimer.Start();
+            _win.Closed += delegate { ReleaseCursorClip(); };
+
             _engine = new AutopilotEngine(_win.Dispatcher);
             _engine.Changed += delegate(EngineStatus s) { PushStatus(); };
             _engine.Logged += delegate(string m) { Log(m); };
@@ -536,13 +548,14 @@ namespace HermesLite
                     case "eval": InjectJs(arg); break;
                     case "capture": CaptureRegion(arg); break;
                     case "key": PressKeyTest(arg); break;
+                    case "clipdbg": ClipDebug(); break;
                     case "probe": ProbeTemplate(arg); break;
                     case "evalr": EvalLogged(arg); break;
                     case "jserr": Log("JS 错误：" + arg); break;
                     case "status": PushStatus(); break;
                     case "import": ImportScripts(); break;
                     case "folder": ScriptStore.OpenFolder(); Log("已打开脚本库文件夹"); break;
-                    case "rescan": LoadScripts(); PushStatus(); break;
+                    case "rescan": LoadScripts(); PushStatus(); Log("脚本库已刷新：" + _scripts.Count + " 个脚本"); break;
                     case "drag": _win.StartWindowDrag(); break;
                     case "max": _win.ToggleMaximize(); break;
                     case "min": _win.WindowState = WindowState.Minimized; break;
@@ -1460,6 +1473,32 @@ namespace HermesLite
         }
 
         /// <summary>测试键盘输入：key:tab / key:f5 等（真实输入，带扫描码）。</summary>
+        /// <summary>排查鼠标锁定：打印状态并尝试一次锁定。</summary>
+        private void ClipDebug()
+        {
+            try
+            {
+                EngineStatus st = _engine != null ? _engine.Status : null;
+                Log("clipdbg: runner=" + (_runner != null ? _runner.Current.ToString() : "null")
+                    + " engine=" + (st != null ? st.State.ToString() : "null")
+                    + " bound=" + (_bound != null ? _bound.Handle.ToString() : "null")
+                    + " clipped=" + _cursorClipped);
+                if (_bound != null && _bound.Handle != IntPtr.Zero)
+                {
+                    RECT rc;
+                    bool got = GetClientRect(_bound.Handle, out rc);
+                    Log("clipdbg: clientRect ok=" + got + " " + rc.Left + "," + rc.Top + " " + (rc.Right - rc.Left) + "x" + (rc.Bottom - rc.Top));
+                    POINT p = new POINT(); p.X = rc.Left; p.Y = rc.Top;
+                    ClientToScreen(_bound.Handle, ref p);
+                    RECT clip; clip.Left = p.X; clip.Top = p.Y;
+                    clip.Right = p.X + (rc.Right - rc.Left); clip.Bottom = p.Y + (rc.Bottom - rc.Top);
+                    bool ok = ClipCursor(ref clip);
+                    Log("clipdbg: ClipCursor -> " + ok + " 范围 " + clip.Left + "," + clip.Top + " - " + clip.Right + "," + clip.Bottom);
+                }
+            }
+            catch (Exception ex) { Log("clipdbg 失败：" + ex.Message); }
+        }
+
         private void PressKeyTest(string key)
         {
             try
@@ -1764,6 +1803,7 @@ namespace HermesLite
                     case "evalr": EvalLogged(arg); break;
                     case "probe": ProbeTemplate(arg); break;
                     case "key": PressKeyTest(arg); break;
+                    case "clipdbg": ClipDebug(); break;
                     case "capture": CaptureRegion(arg); break;
                     case "eval": InjectJs(arg); break;
                     case "start": StartEngine(arg); break;
@@ -2002,6 +2042,116 @@ namespace HermesLite
                     OnUi(delegate { PushStatus(); });
                 }
             });
+        }
+
+        // ---------------- F7 / F8 全局热键 + 挂机期间锁定鼠标 ----------------
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool ClipCursor(ref RECT rect);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool ClipCursor(IntPtr rect);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool GetClientRect(IntPtr hWnd, out RECT rect);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool ClientToScreen(IntPtr hWnd, ref POINT pt);
+
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+        private struct RECT { public int Left, Top, Right, Bottom; }
+
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+        private struct POINT { public int X, Y; }
+
+        private const int WM_HOTKEY = 0x0312;
+        private const int HOTKEY_START = 0x31;      // F7
+        private const int HOTKEY_STOP = 0x32;       // F8
+
+        /// <summary>在主窗口句柄上注册 F7（开始挂机）/ F8（停止挂机）。</summary>
+        public void InitHotkeys(IntPtr hwnd)
+        {
+            try
+            {
+                _hotkeyHwnd = hwnd;
+                RegisterHotKey(hwnd, HOTKEY_START, 0, 0x76);   // VK_F7
+                RegisterHotKey(hwnd, HOTKEY_STOP, 0, 0x77);    // VK_F8
+                System.Windows.Interop.HwndSource src = System.Windows.Interop.HwndSource.FromHwnd(hwnd);
+                if (src != null) src.AddHook(HotkeyWndProc);
+                Log("热键已注册：F7 开始挂机 · F8 停止挂机");
+            }
+            catch (Exception ex) { Log("热键注册失败：" + ex.Message); }
+        }
+
+        private IntPtr HotkeyWndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+        {
+            if (msg == WM_HOTKEY)
+            {
+                int id = wParam.ToInt32();
+                if (id == HOTKEY_START) { InjectJs("window.__hotkey && window.__hotkey('start')"); handled = true; }
+                else if (id == HOTKEY_STOP) { InjectJs("window.__hotkey && window.__hotkey('stop')"); handled = true; }
+            }
+            return IntPtr.Zero;
+        }
+
+        /// <summary>挂机中把鼠标锁在游戏窗口客户区内，停止后释放。</summary>
+        private void SyncCursorClip()
+        {
+            try
+            {
+                bool runnerBusy = _runner != null
+                                  && (_runner.Current == ScriptRunner.State.Running || _runner.Current == ScriptRunner.State.Paused);
+                EngineStatus st = _engine != null ? _engine.Status : null;
+                bool engineBusy = st != null && (st.State == EngineState.Running || st.State == EngineState.Paused);
+                bool shouldClip = (runnerBusy || engineBusy)
+                                  && _bound != null && _bound.Handle != IntPtr.Zero;
+
+                if (shouldClip)
+                {
+                    RECT rc;
+                    if (!GetClientRect(_bound.Handle, out rc)) { ReleaseCursorClip(); return; }
+                    POINT p = new POINT();
+                    p.X = rc.Left; p.Y = rc.Top;
+                    ClientToScreen(_bound.Handle, ref p);
+                    RECT clip;
+                    clip.Left = p.X;
+                    clip.Top = p.Y;
+                    clip.Right = p.X + (rc.Right - rc.Left);
+                    clip.Bottom = p.Y + (rc.Bottom - rc.Top);
+                    if (clip.Right - clip.Left < 50 || clip.Bottom - clip.Top < 50) { ReleaseCursorClip(); return; }
+                    if (!_cursorClipped)
+                    {
+                        ClipCursor(ref clip);
+                        _cursorClipped = true;
+                        Log("鼠标已锁定在游戏窗口内（F8 停止后释放）");
+                    }
+                    else
+                    {
+                        ClipCursor(ref clip);           // 窗口移动时同步更新范围
+                    }
+                }
+                else if (_cursorClipped)
+                {
+                    ReleaseCursorClip();
+                    Log("鼠标锁定已解除");
+                }
+            }
+            catch (Exception ex)
+            {
+                if (!_clipErrLogged) { _clipErrLogged = true; Log("鼠标锁定失败：" + ex.Message); }
+            }
+        }
+
+        private void ReleaseCursorClip()
+        {
+            try { if (_cursorClipped) { ClipCursor(IntPtr.Zero); _cursorClipped = false; } }
+            catch { }
         }
 
         private void Post(string json)
