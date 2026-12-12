@@ -5,24 +5,30 @@
   "name": "钓鱼 · 自动循环",
   "type": "生活技能",
   "author": "内置",
-  "description": "原地钓鱼（普通模式，不用悠閒釣魚）：W/S 唤醒角色 → 右下角出现钓竿按钮就点它抛竿 → 等鱼上钩（按钮变成鱼图标）再点一次收线 → 回到唤醒。",
+  "description": "原地钓鱼（普通模式）：W/S 唤醒 → 点右下角钓竿按钮抛竿 → 等鱼上钩（按钮变鱼图标）再点一次收线。不需要选择鱼饵。",
   "estMinutes": 120,
   "postDelaySec": 1,
   "loop": { "times": 1, "intervalSec": 0, "onError": "retry", "retry": 1 },
   "steps": [
+    { "op": "log", "message": "钓鱼：关掉可能残留的面板" },
+    { "op": "key", "key": "esc" },
+    { "op": "wait", "ms": 300 },
+    { "op": "key", "key": "esc" },
+    { "op": "wait", "ms": 300 },
+
     { "op": "log", "message": "钓鱼：W/S 唤醒角色" },
     { "op": "key", "key": "w" },
     { "op": "wait", "ms": 200 },
     { "op": "key", "key": "s" },
     { "op": "wait", "ms": 250 },
 
-    { "op": "find", "template": "fishing", "region": [1150, 950, 466, 289], "clickOffset": [28, 0], "timeoutMs": 1500, "intervalMs": 150, "minScore": 0.15, "click": true, "desc": "钓竿按钮（抛竿）" },
+    { "op": "find", "template": "fishing", "region": [1440, 1080, 176, 159], "timeoutMs": 1500, "intervalMs": 150, "minScore": 0.15, "click": true, "desc": "钓竿按钮（抛竿）" },
     { "op": "wait", "ms": 1200 },
 
-    { "op": "find", "template": "fish", "region": [1150, 950, 466, 289], "timeoutMs": 8000, "intervalMs": 300, "minScore": 0.25, "click": true, "desc": "上钩鱼图标（二次点击收线）" },
+    { "op": "find", "template": "fish", "region": [1440, 1080, 176, 159], "timeoutMs": 8000, "intervalMs": 300, "minScore": 0.10, "click": true, "desc": "上钩鱼图标（二次点击收线）" },
     { "op": "wait", "ms": 900 },
 
-    { "op": "branch", "expect": "pointer", "region": [1150, 950, 466, 289], "timeoutMs": 500,
+    { "op": "branch", "expect": "pointer", "region": [1440, 1080, 176, 159], "timeoutMs": 500,
       "then": [
         { "op": "key", "key": "w" },
         { "op": "wait", "ms": 200 },
