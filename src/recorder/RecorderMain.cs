@@ -109,7 +109,7 @@ namespace MMRecorder
         private delegate bool EnumProc(IntPtr h, IntPtr p);
 
         private readonly List<RecEvent> _events = new List<RecEvent>();
-        private readonly IntPtr _game;
+        private IntPtr _game;
         private bool _recording;
         private DateTime _startAt;
         private int _lastMoveT = -1000, _lastX = -9999, _lastY = -9999;
@@ -444,6 +444,7 @@ namespace MMRecorder
 
         private void StartRecording()
         {
+            try { _game = FindGameWindow(); } catch { }
             _events.Clear();
             _recording = true;
             _startAt = DateTime.UtcNow;
@@ -948,6 +949,10 @@ namespace MMRecorder
 
         private string _lastFile = "";
 
+        /// <summary>保存时游戏窗口客户区尺寸，回放时按比例换算坐标。</summary>
+        private int RecordClientW { get { try { RECT r; if (_game != IntPtr.Zero && GetClientRect(_game, out r)) return r.R - r.L; } catch { } return 0; } }
+        private int RecordClientH { get { try { RECT r; if (_game != IntPtr.Zero && GetClientRect(_game, out r)) return r.B - r.T; } catch { } return 0; } }
+
         private static string SanitizeName(string name)
         {
             if (string.IsNullOrEmpty(name)) return "";
@@ -1033,6 +1038,8 @@ namespace MMRecorder
                 + "  \"author\": \"" + J(author) + "\",\n"
                 + "  \"description\": \"" + J(string.IsNullOrEmpty(desc) ? ("由 MMRecorder 录制生成，共 " + steps.Count + " 步。") : desc) + "\",\n"
                 + "  \"estMinutes\": " + minutes + ",\n"
+                + "  \"recordClientW\": " + RecordClientW + ",\n"
+                + "  \"recordClientH\": " + RecordClientH + ",\n"
                 + "  \"postDelaySec\": " + postDelay + ",\n"
                 + "  \"loop\": { \"times\": 1, \"intervalSec\": 0, \"onError\": \"retry\", \"retry\": 1 },\n"
                 + "  \"steps\": [\n    " + string.Join(",\n    ", steps.ToArray()) + "\n  ]\n"
@@ -1051,7 +1058,7 @@ namespace MMRecorder
         private static void AddWait(List<string> steps, int ms)
         {
             if (ms < 30) return;
-            if (ms > 3000) ms = 3000;
+            if (ms > 600000) ms = 600000;      // 最多 10 分钟，不截断正常等待
             steps.Add("{\"op\":\"wait\",\"ms\":" + ms + "}");
         }
     }

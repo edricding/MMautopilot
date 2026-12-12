@@ -34,6 +34,8 @@ namespace HermesLite
 
         private AskRequest _ask;
         private readonly Dictionary<string, string> _vars = new Dictionary<string, string>();
+        private double _scaleX = 1.0;      // 脚本录制窗口尺寸 / 当前窗口尺寸
+        private double _scaleY = 1.0;
         public event Action Changed;
 
         private State _state = State.Idle;
@@ -181,6 +183,19 @@ namespace HermesLite
                 int times = 1;
                 int intervalSec = 0;
                 int postDelay = (int)Num(script, "postDelaySec", 0);
+
+                // 录制时的窗口客户区尺寸：和当前窗口不一致时按比例换算坐标
+                int recW = (int)Num(script, "recordClientW", 0);
+                int recH = (int)Num(script, "recordClientH", 0);
+                _scaleX = 1.0; _scaleY = 1.0;
+                if (recW > 100 && recH > 100 && _winW > 100 && _winH > 100)
+                {
+                    _scaleX = (double)_winW / recW;
+                    _scaleY = (double)_winH / recH;
+                    if (Math.Abs(_scaleX - 1.0) > 0.02 || Math.Abs(_scaleY - 1.0) > 0.02)
+                        Emit("窗口尺寸和录制时不同（录制 " + recW + "x" + recH + " → 现在 " + _winW + "x" + _winH
+                             + "），坐标按比例换算 " + _scaleX.ToString("0.000") + "x" + _scaleY.ToString("0.000"));
+                }
                 int retry = 0;
                 if (loopCfg != null)
                 {
@@ -291,12 +306,12 @@ namespace HermesLite
                         break;
 
                     case "tap":
-                        Tap((int)Num(step, "x", 0), (int)Num(step, "y", 0), Str(step, "desc", ""));
+                        Tap(SX((int)Num(step, "x", 0)), SY((int)Num(step, "y", 0)), Str(step, "desc", ""));
                         break;
 
                     case "swipe":
-                        Swipe((int)Num(step, "x1", 0), (int)Num(step, "y1", 0),
-                              (int)Num(step, "x2", 0), (int)Num(step, "y2", 0),
+                        Swipe(SX((int)Num(step, "x1", 0)), SY((int)Num(step, "y1", 0)),
+                              SX((int)Num(step, "x2", 0)), SY((int)Num(step, "y2", 0)),
                               (int)Num(step, "ms", 300));
                         break;
 
@@ -390,7 +405,7 @@ namespace HermesLite
 
                     case "scroll":
                         {
-                            Scroll((int)Num(step, "x", 0), (int)Num(step, "y", 0),
+                            Scroll(SX((int)Num(step, "x", 0)), SY((int)Num(step, "y", 0)),
                                    (int)Num(step, "delta", -120), (int)Num(step, "times", 1));
                         }
                         break;
@@ -399,14 +414,14 @@ namespace HermesLite
                         {
                             // 把列表滚到顶部：先向上滚多次，再向下滚 index 次，最后点固定行
                             int up = (int)Num(step, "up", 10);
-                            int x = (int)Num(step, "x", 0), y = (int)Num(step, "y", 0);
+                            int x = SX((int)Num(step, "x", 0)), y = SY((int)Num(step, "y", 0));
                             Scroll(x, y, -120, up);
                             Sleep(300);
                             string idxStr = Str(step, "indexVar", "");
                             int idx = 0;
                             if (idxStr.Length > 0) int.TryParse(Var(idxStr), out idx);
                             if (idx > 0) { Scroll(x, y, 120, idx); Sleep(300); }
-                            Tap((int)Num(step, "tapX", 0), (int)Num(step, "tapY", 0), "选择列表项");
+                            Tap(SX((int)Num(step, "tapX", 0)), SY((int)Num(step, "tapY", 0)), "选择列表项");
                         }
                         break;
 
@@ -638,6 +653,15 @@ namespace HermesLite
 
         // ---------------- 输入动作 ----------------
 
+        private int SX(int x) { return _scaleX == 1.0 ? x : (int)Math.Round(x * _scaleX); }
+        private int SY(int y) { return _scaleY == 1.0 ? y : (int)Math.Round(y * _scaleY); }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool ClientToScreen(IntPtr hWnd, ref TPOINT pt);
+
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+        private struct TPOINT { public int X, Y; }
+
         private void Tap(int x, int y, string desc)
         {
             if (!EnsureGameForeground())
@@ -655,7 +679,10 @@ namespace HermesLite
                 ok = InterceptionInput.Click(_hwnd, jx, jy);
             if (!ok) Input.RealClick(_hwnd, jx, jy);
 
-            Emit("点击 " + jx + "," + jy + (string.IsNullOrEmpty(desc) ? "" : " · " + desc));
+            int scrX = jx, scrY = jy;
+            try { TPOINT p = new TPOINT(); p.X = jx; p.Y = jy; if (ClientToScreen(_hwnd, ref p)) { scrX = p.X; scrY = p.Y; } } catch { }
+            Emit("点击 client(" + jx + "," + jy + ") screen(" + scrX + "," + scrY + ")"
+                 + (string.IsNullOrEmpty(desc) ? "" : " · " + desc));
             Jitter(80, 240);
         }
 
