@@ -557,7 +557,7 @@ namespace HermesLite
 
 
         /// <summary>按键名 → 虚拟键码。支持 tab/space/enter/esc/shift/ctrl/alt/f1..f12/方向键/单字符。</summary>
-        private static int VkFor(string key)
+        public static int VkFor(string key)
         {
             if (string.IsNullOrEmpty(key)) return 0;
             string k = key.Trim().ToLowerInvariant();
@@ -603,10 +603,18 @@ namespace HermesLite
             int vk = VkFor(key);
             if (vk <= 0) { Emit("不认识的按键：" + key); return; }
             Jitter(120, 260);
-            PostMessage(_hwnd, WM_KEYDOWN, (IntPtr)vk, IntPtr.Zero);
-            Sleep(60);
-            PostMessage(_hwnd, WM_KEYUP, (IntPtr)vk, IntPtr.Zero);
-            Emit("按键：" + key);
+
+            // 优先真实键盘输入（带扫描码），PostMessage 对 Unity 类游戏常常无效
+            bool ok = false;
+            try { Input.RealKeyEx(vk); ok = true; }
+            catch (Exception ex) { Emit("真实按键失败：" + ex.Message); }
+            if (!ok)
+            {
+                PostMessage(_hwnd, WM_KEYDOWN, (IntPtr)vk, IntPtr.Zero);
+                Sleep(60);
+                PostMessage(_hwnd, WM_KEYUP, (IntPtr)vk, IntPtr.Zero);
+            }
+            Emit("按键：" + key + (ok ? "" : "（PostMessage 回退）"));
         }
 
         /// <summary>鼠标移到窗口内坐标后滚动滚轮（delta<0 向下）。</summary>

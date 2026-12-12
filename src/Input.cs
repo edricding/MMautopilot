@@ -25,6 +25,7 @@ namespace HermesLite
         [DllImport("user32.dll")] private static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
         [DllImport("user32.dll")] private static extern bool GetCursorPos(out POINT p);
         [DllImport("user32.dll", SetLastError = true)] private static extern uint SendInput(uint n, INPUT[] inputs, int size);
+        [DllImport("user32.dll")] private static extern uint MapVirtualKey(uint code, uint mapType);
 
         [StructLayout(LayoutKind.Sequential)] private struct POINT { public int X, Y; }
 
@@ -81,6 +82,19 @@ namespace HermesLite
         }
 
         public static void RealEsc() { RealKey((byte)VK_ESCAPE); }
+
+        /// <summary>
+        /// 真实键盘输入（带扫描码）：游戏用 Raw Input / DirectInput 时只认这种，
+        /// PostMessage 和没有扫描码的 keybd_event 都可能被忽略。
+        /// </summary>
+        public static void RealKeyEx(int vk)
+        {
+            byte scan = (byte)MapVirtualKey((uint)vk, 0);
+            keybd_event((byte)vk, scan, 0, UIntPtr.Zero);
+            Thread.Sleep(60);
+            keybd_event((byte)vk, scan, 2, UIntPtr.Zero);   // KEYEVENTF_KEYUP
+            Thread.Sleep(30);
+        }
 
         /// <summary>老式：mouse_event 点击（物理坐标）。</summary>
         public static void RealClick(IntPtr hwnd, int x, int y)

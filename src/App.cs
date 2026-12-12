@@ -535,6 +535,7 @@ namespace HermesLite
                     case "askcancel": _runner.CancelAsk(); break;
                     case "eval": InjectJs(arg); break;
                     case "capture": CaptureRegion(arg); break;
+                    case "key": PressKeyTest(arg); break;
                     case "probe": ProbeTemplate(arg); break;
                     case "evalr": EvalLogged(arg); break;
                     case "jserr": Log("JS 错误：" + arg); break;
@@ -1453,6 +1454,22 @@ namespace HermesLite
             catch (Exception ex) { Log("probe 失败：" + ex.Message); }
         }
 
+        /// <summary>测试键盘输入：key:tab / key:f5 等（真实输入，带扫描码）。</summary>
+        private void PressKeyTest(string key)
+        {
+            try
+            {
+                if (_bound == null) { Log("请先绑定游戏窗口"); return; }
+                int vk = ScriptRunner.VkFor(key);
+                if (vk <= 0) { Log("不认识的按键：" + key); return; }
+                EnsureForeground(_bound.Handle);
+                System.Threading.Thread.Sleep(250);
+                Input.RealKeyEx(vk);
+                Log("已发送按键：" + key + " (vk=" + vk + ")");
+            }
+            catch (Exception ex) { Log("发送按键失败：" + ex.Message); }
+        }
+
         private void CaptureRegion(string arg)
         {
             try
@@ -1741,6 +1758,7 @@ namespace HermesLite
                 {
                     case "evalr": EvalLogged(arg); break;
                     case "probe": ProbeTemplate(arg); break;
+                    case "key": PressKeyTest(arg); break;
                     case "capture": CaptureRegion(arg); break;
                     case "eval": InjectJs(arg); break;
                     case "start": StartEngine(arg); break;
