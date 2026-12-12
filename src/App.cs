@@ -711,6 +711,16 @@ namespace HermesLite
         private void Bind(WindowInfo wi)
         {
             _bound = wi;
+            try
+            {
+                W32.RECT crb;
+                if (W32.GetClientRect(wi.Handle, out crb))
+                {
+                    int cw = crb.Right - crb.Left, ch = crb.Bottom - crb.Top;
+                    if (cw > 100 && ch > 100) { wi.Width = cw; wi.Height = ch; }
+                }
+            }
+            catch { }
             _verified = false;
             _loginState = _baseline != null ? _loginState : "unknown";
             Log("已绑定 " + wi.Title);
@@ -1471,6 +1481,24 @@ namespace HermesLite
         /// <summary>打开坐标采集器（置顶小窗 + 全局热键）。</summary>
         /// <summary>截取游戏窗口的一块区域存成 PNG（用来自制模板）。arg: name,x,y,w,h</summary>
         /// <summary>模板自检：在指定区域找一次模板，把结果写进日志。arg: template,x,y,w,h</summary>
+        /// <summary>窗口边框偏移：截图是全窗口，客户区坐标 = 截图坐标 - (bx,by)。</summary>
+        private void BorderOffset(out int bx, out int by)
+        {
+            bx = 8; by = 31;
+            try
+            {
+                W32.RECT wr, cr;
+                if (_bound != null && W32.GetWindowRect(_bound.Handle, out wr) && W32.GetClientRect(_bound.Handle, out cr))
+                {
+                    int outerW = wr.Right - wr.Left, outerH = wr.Bottom - wr.Top;
+                    int clientW = cr.Right - cr.Left, clientH = cr.Bottom - cr.Top;
+                    bx = Math.Max(0, (outerW - clientW) / 2);
+                    by = Math.Max(0, outerH - clientH - bx);
+                }
+            }
+            catch { }
+        }
+
         private void ProbeTemplate(string arg)
         {
             try
@@ -1509,7 +1537,12 @@ namespace HermesLite
                         double norm = samples <= 0 ? 1 : score / (samples * 3.0 * 255.0);
 
                         if (hit.HasValue)
-                            Log("probe " + name + "：找到 (" + (x + hit.Value.X) + "," + (y + hit.Value.Y) + ") 误差 " + norm.ToString("0.000"));
+                        {
+                            int bx, by;
+                            BorderOffset(out bx, out by);
+                            Log("probe " + name + "：截图(" + (x + hit.Value.X) + "," + (y + hit.Value.Y) + ") 客户区("
+                                + (x + hit.Value.X - bx) + "," + (y + hit.Value.Y - by) + ") 误差 " + norm.ToString("0.000"));
+                        }
                         else
                             Log("probe " + name + "：未找到（区域 " + x + "," + y + " " + w + "x" + h + "）");
                     }

@@ -568,6 +568,33 @@ namespace HermesLite
             finally { if (tpl != null) tpl.Dispose(); }
         }
 
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool GetWindowRect(IntPtr hWnd, out SRECT r);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool GetClientRect(IntPtr hWnd, out SRECT r);
+
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+        private struct SRECT { public int L, T, R, B; }
+
+        /// <summary>窗口边框偏移量：截图是全窗口，客户区坐标 = 截图坐标 - (bx,by)。</summary>
+        private void BorderOffset(out int bx, out int by)
+        {
+            bx = 8; by = 31;
+            try
+            {
+                SRECT wr, cr;
+                if (_hwnd != IntPtr.Zero && GetWindowRect(_hwnd, out wr) && GetClientRect(_hwnd, out cr))
+                {
+                    int outerW = wr.R - wr.L, outerH = wr.B - wr.T;
+                    int clientW = cr.R - cr.L, clientH = cr.B - cr.T;
+                    bx = Math.Max(0, (outerW - clientW) / 2);
+                    by = Math.Max(0, outerH - clientH - bx);
+                }
+            }
+            catch { }
+        }
+
         private static double Num2(List<object> arr, int index)
         {
             if (arr == null || index >= arr.Count) return 0;

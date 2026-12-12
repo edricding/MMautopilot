@@ -498,7 +498,11 @@ namespace MMRecorder
                             AddEvent("move", p.X, p.Y, 0, "");
                         }
                     }
-                    else if (msg == 0x0201) AddEvent("down", p.X, p.Y, 1, "");
+                    else if (msg == 0x0201)
+                    {
+                        LogLine("click screen(" + d.pt.X + "," + d.pt.Y + ") -> client(" + p.X + "," + p.Y + ") game=0x" + _game.ToString("X"));
+                        AddEvent("down", p.X, p.Y, 1, "");
+                    }
                     else if (msg == 0x0204) AddEvent("down", p.X, p.Y, 2, "");
                     else if (msg == 0x0202) AddEvent("up", p.X, p.Y, 1, "");
                     else if (msg == 0x0205) AddEvent("up", p.X, p.Y, 2, "");
