@@ -119,7 +119,7 @@ src/ui/         HTML/CSS/JS for the main window
 src/recorder/   the separate MMRecorder app and its UI
 scripts/        script library, one folder per activity
 templates/      icon and digit templates used for panel reading
-tools/          capture and analysis helpers from the reverse-engineering phase
+tools/          small debug helpers (api.cmd, template capture)
 lib/            WebView2, Interception and WinDivert binaries
 build.ps1       compiles everything with csc.exe
 ```
@@ -128,7 +128,7 @@ build.ps1       compiles everything with csc.exe
 
 Panel reading depends on OCR and template matching. It works well at the game's default window size and gets unreliable once you scale the UI far from default.
 
-Packet capture was the first approach and it went nowhere. The server frames that carry names, currency, and damage are encrypted with a per-session key. The code is still in `tools/` for anyone curious.
+Packet capture was the first approach and it went nowhere. The server frames that carry names, currency, and damage are encrypted with a per-session key. The sniffing experiments were not kept.
 
 Scripts are plain files. Rename them, move them between folders, edit them in a text editor. The app reloads when the directory changes.
 
@@ -242,7 +242,7 @@ src/ui/         主窗口的 HTML/CSS/JS
 src/recorder/   独立的 MMRecorder 程序及其界面
 scripts/        脚本库，一个活动一个文件夹
 templates/      面板识别用的图标和数字字模
-tools/          逆向阶段留下的抓包和分析脚本
+tools/          调试小工具（api.cmd、截图模板工具）
 lib/            WebView2、Interception、WinDivert 等二进制
 build.ps1       用 csc.exe 编译全部
 ```
@@ -251,7 +251,7 @@ build.ps1       用 csc.exe 编译全部
 
 面板识别靠 OCR 加模板匹配。游戏默认窗口尺寸下比较稳，UI 缩放拉得太大就开始飘。
 
-最早试过抓包，走不通。带名字、货币和伤害的服务器帧用了会话级加密。相关代码还留在 `tools/` 里。
+最早试过抓包，走不通。带名字、货币和伤害的服务器帧用了会话级加密。抓包实验没有保留。
 
 脚本就是文件。改名、挪文件夹、用记事本改都行，目录一变程序会自己重新读。
 

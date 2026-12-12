@@ -1,4 +1,3 @@
-# 编译产物
 bin/
 obj/
 *.exe
@@ -6,29 +5,19 @@ obj/
 *.ilk
 *.user
 *.suo
-
-# 运行时生成
 webview-profile/
 ocr-tmp/
 boot.log
 out.txt
 err.txt
 last-status.json
-
-# 驱动安装包（从上游 Releases 下载，不入库）
 driver/install-interception.exe
-
-# 临时与截图
 shots/
 .taste-skill/
 *.log
-
-# 系统
 Thumbs.db
 desktop.ini
 .DS_Store
-
-# ץ������
 tools/capture*.txt
 tools/capture*.log
 tools/markers*.txt
@@ -36,3 +25,8 @@ tools/snap-*.png
 tools/*.pyc
 __pycache__/
 
+# 逆向阶段临时产物（tools 下只保留 api.cmd 与 capture-template.cmd）
+tools/_*
+tools/*.png
+tools/*.txt
+tools/capture*.log
