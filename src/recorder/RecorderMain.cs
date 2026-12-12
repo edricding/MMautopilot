@@ -50,7 +50,7 @@ namespace MMRecorder
         private const int WH_MOUSE_LL = 14, WH_KEYBOARD_LL = 13;
         private const int WM_HOTKEY = 0x0312;
         private const uint MOD_NOREPEAT = 0x4000;
-        private const int VK_F9 = 0x78, VK_F10 = 0x79;
+        private const int VK_F5 = 0x74, VK_F9 = 0x78, VK_F10 = 0x79;
 
         private delegate IntPtr HookProc(int code, IntPtr wParam, IntPtr lParam);
 
@@ -108,6 +108,11 @@ namespace MMRecorder
         private GlowWindow _glow;
         private string _hint = "正在查找游戏窗口…";
         private string _outDir = "";
+        private byte[] _shotPng;
+        private string _shotDir = "";
+        private int _shotW, _shotH;
+        private int _shotSeq;
+        private int _shotSent = -1;
         private string _toast = "";
         private string _toastKind = "";
         private int _toastSeq;
@@ -170,6 +175,7 @@ namespace MMRecorder
                     IntPtr h = new WindowInteropHelper(this).Handle;
                     UnregisterHotKey(h, 21);
                     UnregisterHotKey(h, 22);
+                    UnregisterHotKey(h, 23);
                 }
                 catch { }
                 try { if (_glow != null) _glow.Close(); } catch { }
@@ -184,6 +190,7 @@ namespace MMRecorder
                 HwndSource.FromHwnd(h).AddHook(WndProc);
                 RegisterHotKey(h, 21, MOD_NOREPEAT, VK_F9);
                 RegisterHotKey(h, 22, MOD_NOREPEAT, VK_F10);
+                RegisterHotKey(h, 23, MOD_NOREPEAT, VK_F5);
 
                 string profile = Path.Combine(Path.GetTempPath(), "MMRecorder-webview");
                 var env = await CoreWebView2Environment.CreateAsync(null, profile);
@@ -300,6 +307,11 @@ namespace MMRecorder
             msg = msg.Trim();
             LogLine("msg <- " + (msg.Length > 70 ? msg.Substring(0, 70) + "..." : msg));
             if (msg == "pickdir") { PickDir(); return; }
+            if (msg.StartsWith("shotsave:", StringComparison.Ordinal))
+            {
+                SaveShot(msg.Substring(9));
+                return;
+            }
             if (msg.StartsWith("save:", StringComparison.Ordinal))
             {
                 SaveScript(msg.Substring(5));
@@ -309,6 +321,8 @@ namespace MMRecorder
             {
                 case "toggle": if (_recording) StopRecording(); else StartRecording(); break;
                 case "save": SaveScript(""); break;
+                case "shot": BeginShot(); break;
+                case "shotcancel": _shotPng = null; PushState(); break;
                 case "min": WindowState = WindowState.Minimized; break;
                 case "close": Close(); break;
                 case "drag":
@@ -335,7 +349,11 @@ namespace MMRecorder
                   .Append(",\"count\":").Append(_events.Count)
                   .Append(",\"hint\":\"").Append(Esc(_hint))
                   .Append("\",\"dir\":\"").Append(Esc(DefaultDir()))
-                  .Append("\",\"toast\":\"").Append(_toastSent == _toastSeq ? "" : Esc(_toast))
+                  .Append("\",\"shot\":")
+                  .Append(_shotPng != null && _shotSent != _shotSeq
+                          ? ("{\"w\":" + _shotW + ",\"h\":" + _shotH + ",\"name\":\"截图 " + DateTime.Now.ToString("MM-dd HH-mm") + "\",\"dir\":\"" + Esc(ShotDir()) + "\"}")
+                          : "null")
+                  .Append(",\"toast\":\"").Append(_toastSent == _toastSeq ? "" : Esc(_toast))
                   .Append("\",\"toastKind\":\"").Append(Esc(_toastKind)).Append("\",\"log\":[");
                 int start = Math.Max(0, _events.Count - 8);
                 bool first = true;
@@ -347,6 +365,7 @@ namespace MMRecorder
                 }
                 sb.Append("]}");
                 if (_toastSent != _toastSeq) _toastSent = _toastSeq;
+                if (_shotPng != null && _shotSent != _shotSeq) _shotSent = _shotSeq;
                 _web.CoreWebView2.PostWebMessageAsJson(sb.ToString());
             }
             catch { }
@@ -481,6 +500,7 @@ namespace MMRecorder
                 int id = wParam.ToInt32();
                 if (id == 21) { if (!_recording) StartRecording(); }
                 else if (id == 22) { if (_recording) StopRecording(); }
+                else if (id == 23) { BeginShot(); }
                 handled = true;
             }
             return IntPtr.Zero;
@@ -496,6 +516,111 @@ namespace MMRecorder
         }
 
         // ================= 保存 =================
+
+        /// <summary>F5：隐藏自己，拖拽选区，松开后截屏并弹出命名窗。</summary>
+        private void BeginShot()
+        {
+            try
+            {
+                LogLine("shot: begin");
+                var wasState = WindowState;
+                Hide();
+                var overlay = new CaptureOverlayWindow();
+                overlay.Finished += delegate(bool ok)
+                {
+                    System.Drawing.Rectangle? rect = overlay.PickedPixels;
+                    Show();
+                    WindowState = wasState == WindowState.Minimized ? WindowState.Normal : wasState;
+                    Activate();
+                    if (!ok || !rect.HasValue) return;
+
+                    // 等遮罩消失、画面稳定后再截
+                    var timer = new System.Windows.Threading.DispatcherTimer();
+                    timer.Interval = TimeSpan.FromMilliseconds(160);
+                    timer.Tick += delegate
+                    {
+                        timer.Stop();
+                        CaptureNow(rect.Value);
+                    };
+                    timer.Start();
+                };
+                overlay.Show();
+                overlay.Activate();
+            }
+            catch (Exception ex)
+            {
+                Show();
+                SetToast("截图模式启动失败：" + ex.Message, "err");
+                PushState();
+            }
+        }
+
+        /// <summary>真正截图并弹出保存窗。</summary>
+        private void CaptureNow(System.Drawing.Rectangle r)
+        {
+            try
+            {
+                using (var bmp = new System.Drawing.Bitmap(r.Width, r.Height))
+                {
+                    using (var g = System.Drawing.Graphics.FromImage(bmp))
+                        g.CopyFromScreen(r.Left, r.Top, 0, 0, new System.Drawing.Size(r.Width, r.Height));
+
+                    using (var ms = new MemoryStream())
+                    {
+                        bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
+                        _shotPng = ms.ToArray();
+                    }
+                }
+                _shotW = r.Width;
+                _shotH = r.Height;
+                _shotSeq = Environment.TickCount;
+                LogLine("shot: captured " + _shotW + "x" + _shotH);
+                PushState();
+            }
+            catch (Exception ex)
+            {
+                SetToast("截图失败：" + ex.Message, "err");
+                PushState();
+            }
+        }
+
+        /// <summary>保存刚才截的图：name 为文件名（不含扩展名），dir 可指定目录。</summary>
+        private void SaveShot(string payload)
+        {
+            try
+            {
+                if (_shotPng == null) { SetToast("没有待保存的截图", "err"); PushState(); return; }
+                string name = "", dir = "";
+                if (!string.IsNullOrEmpty(payload) && payload.TrimStart().StartsWith("{"))
+                {
+                    var ser = new System.Web.Script.Serialization.JavaScriptSerializer();
+                    var d = ser.Deserialize<Dictionary<string, object>>(payload);
+                    if (d != null)
+                    {
+                        if (d.ContainsKey("name")) name = Convert.ToString(d["name"]);
+                        if (d.ContainsKey("dir")) dir = Convert.ToString(d["dir"]);
+                    }
+                }
+                if (!string.IsNullOrEmpty(dir)) _shotDir = dir;
+                name = SanitizeName(name);
+                if (string.IsNullOrEmpty(name)) name = "截图 " + DateTime.Now.ToString("MM-dd HH-mm-ss");
+
+                string targetDir = ShotDir();
+                Directory.CreateDirectory(targetDir);
+                string file = name + ".png";
+                File.WriteAllBytes(Path.Combine(targetDir, file), _shotPng);
+                _shotPng = null;
+                _shotSent = -1;
+                LogLine("shot saved: " + Path.Combine(targetDir, file));
+                SetToast("截图已保存：" + Path.Combine(targetDir, file), "ok");
+                PushState();
+            }
+            catch (Exception ex)
+            {
+                SetToast("保存截图失败：" + ex.Message, "err");
+                PushState();
+            }
+        }
 
         /// <summary>选择保存目录（系统文件夹选择框）。</summary>
         private void PickDir()
@@ -517,6 +642,14 @@ namespace MMRecorder
                 }
             }
             catch (Exception ex) { LogLine("pickdir failed: " + ex.Message); }
+        }
+
+        private string ShotDir()
+        {
+            if (!string.IsNullOrEmpty(_shotDir) && Directory.Exists(_shotDir)) return _shotDir;
+            string d = Path.Combine(Program.AppDir, "shots");
+            try { Directory.CreateDirectory(d); } catch { }
+            return d;
         }
 
         private string DefaultDir()

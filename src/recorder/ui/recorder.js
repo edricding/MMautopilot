@@ -63,6 +63,44 @@
     }
   });
 
+  // ---------- 截图保存 ----------
+  function openShotModal(shot) {
+    var m = $('shot-modal');
+    if (!m) return;
+    var name = $('s-name'), dir = $('s-dir'), meta = $('s-meta');
+    if (name) name.value = (shot && shot.name) || defaultName();
+    if (dir) dir.value = (shot && shot.dir) || curDir || '';
+    if (meta) meta.textContent = shot ? (shot.w + " x " + shot.h + " 像素") : '';
+    m.hidden = false;
+    setTimeout(function () { try { if (name) { name.focus(); name.select(); } } catch (e) {} }, 30);
+  }
+
+  function closeShotModal() {
+    var m = $('shot-modal');
+    if (m) m.hidden = true;
+  }
+
+  var shotBtn = $('shot');
+  if (shotBtn) shotBtn.addEventListener('click', function () { post('shot'); });
+
+  var sPick = $('s-pickdir');
+  if (sPick) sPick.addEventListener('click', function () { post('pickdir'); });
+
+  var sOk = $('s-ok');
+  if (sOk) sOk.addEventListener('click', function () {
+    var name = (($('s-name') && $('s-name').value) || '').trim();
+    if (!name) { try { $('s-name').focus(); } catch (e) {} return; }
+    var dir = (($('s-dir') && $('s-dir').value) || '').trim();
+    closeShotModal();
+    post('shotsave:' + JSON.stringify({ name: name, dir: dir }));
+  });
+
+  var sCancel = $('s-cancel');
+  if (sCancel) sCancel.addEventListener('click', function () {
+    closeShotModal();
+    post('shotcancel');
+  });
+
   // ---------- 保存表单 ----------
   var curDir = '';
 
@@ -138,6 +176,11 @@
   // ---------- 状态渲染 ----------
   function render(st) {
     if (!st || st.t !== 'state') return;
+
+    if (st.shot) {
+      openShotModal(st.shot);
+      st.shot = null;
+    }
 
     if (typeof st.dir === 'string' && st.dir) {
       curDir = st.dir;

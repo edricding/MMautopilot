@@ -53,10 +53,36 @@
   <footer class="rdr-foot">
     <button class="btn rdr-toggle" id="toggle" type="button">F9 开始录制</button>
     <button class="btn btn-soft rdr-save" id="save" type="button">保存脚本</button>
-    <p class="rdr-tip">热键：F9 开始 / F10 停止 · 保存位置：scripts 文件夹</p>
+    <button class="btn btn-soft rdr-shot" id="shot" type="button">截图（F5）</button>
+    <p class="rdr-tip">热键：F9 开始 / F10 停止 / F5 截图 · 保存位置：scripts 文件夹</p>
   </footer>
 
   <div class="rdr-toast" id="toast" hidden></div>
+
+  <div class="rdr-modal" id="shot-modal" hidden>
+    <div class="rdr-modal-card rdr-save-card" role="dialog" aria-modal="true" aria-labelledby="shot-title">
+      <h2 id="shot-title">保存截图</h2>
+      <p class="rdr-modal-desc">截图已经截好，写个名字选个位置。</p>
+      <div class="rdr-form">
+        <label class="rdr-field rdr-col-2">
+          <span>保存位置</span>
+          <div class="rdr-dir-row">
+            <input id="s-dir" type="text" readonly>
+            <button class="btn btn-soft rdr-dir-btn" id="s-pickdir" type="button">选择文件夹</button>
+          </div>
+        </label>
+        <label class="rdr-field rdr-col-2">
+          <span>文件名（不含扩展名）</span>
+          <input id="s-name" type="text" maxlength="80" autocomplete="off" spellcheck="false">
+        </label>
+      </div>
+      <p class="rdr-shot-meta" id="s-meta"></p>
+      <div class="rdr-modal-actions">
+        <button class="btn btn-soft" id="s-cancel" type="button">取消</button>
+        <button class="btn btn-primary" id="s-ok" type="button">保存</button>
+      </div>
+    </div>
+  </div>
 
   <div class="rdr-modal" id="name-modal" hidden>
     <div class="rdr-modal-card rdr-save-card" role="dialog" aria-modal="true" aria-labelledby="name-title">
