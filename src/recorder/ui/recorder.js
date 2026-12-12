@@ -1,3 +1,4 @@
+window.addEventListener("error", function (e) { try { if (window.chrome && chrome.webview) chrome.webview.postMessage("jserr:" + e.message + " @" + (e.lineno||0)); } catch (x) {} });
 /* MMRecorder 前端：状态渲染 + 保存表单 + toast + 启动 loading */
 (function () {
   'use strict';
@@ -62,6 +63,76 @@
       post('toggle');
     }
   });
+
+  // ---------- 模块切换 ----------
+  var currentTab = 'record';
+  function switchTab(name) {
+    currentTab = name;
+    document.querySelectorAll('.rdr-tab-btn').forEach(function (b) {
+      b.classList.toggle('is-on', b.dataset.tab === name);
+    });
+    var rec = $('tab-record'), sh = $('tab-shots');
+    if (rec) rec.hidden = name !== 'record';
+    if (sh) sh.hidden = name !== 'shots';
+    if (name === 'shots') post('scan');
+  }
+
+  document.querySelectorAll('.rdr-tab-btn').forEach(function (b) {
+    b.addEventListener('click', function () { switchTab(b.dataset.tab); });
+  });
+
+  var refresh = $('shots-refresh');
+  if (refresh) refresh.addEventListener('click', function () { post('scan'); });
+
+  // ---------- 脚本截图清单 ----------
+  function renderCatalog(list) {
+    var box = $('shot-list');
+    if (!box) return;
+    if (!list || !list.length) {
+      box.innerHTML = '<p class="rdr-shots-empty">scripts 里没有需要截图的脚本<br>（脚本里要带 <code>find</code> 步骤）</p>';
+      return;
+    }
+    // 按脚本分组
+    var groups = {};
+    var order = [];
+    list.forEach(function (it) {
+      if (!groups[it.script]) { groups[it.script] = { name: it.name, folder: it.folder, items: [] }; order.push(it.script); }
+      groups[it.script].items.push(it);
+    });
+
+    var html = '';
+    order.forEach(function (sid) {
+      var g = groups[sid];
+      html += '<div class="rdr-script-group">';
+      html += '<div class="rdr-script-title"><b>' + escHtml(g.name || sid) + '</b><span>' + escHtml(sid) + '</span></div>';
+      g.items.forEach(function (it) {
+        var have = !!it.exists;
+        html += '<div class="rdr-shot-row" data-script="' + escAttr(it.script) + '" data-tpl="' + escAttr(it.tpl) + '">';
+        html += '<div class="rdr-shot-main"><b>' + escHtml(it.desc || it.tpl) + '</b>';
+        html += '<small>' + escHtml(it.tpl) + '.png' + (it.region ? ' · 区域 ' + escHtml(it.region) : '') + '</small></div>';
+        html += '<span class="rdr-shot-state ' + (have ? 'have' : 'miss') + '">' + (have ? '已截图' : '未截图') + '</span>';
+        html += '<button class="rdr-shot-btn ' + (have ? 're' : '') + '" type="button">' + (have ? '重新截图' : '截图') + '</button>';
+        html += '</div>';
+      });
+      html += '</div>';
+    });
+    box.innerHTML = html;
+
+    box.querySelectorAll('.rdr-shot-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var row = btn.closest('.rdr-shot-row');
+        if (!row) return;
+        post('shoot:' + row.dataset.script + '|' + row.dataset.tpl);
+      });
+    });
+  }
+
+  function escHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c];
+    });
+  }
+  function escAttr(s) { return escHtml(s).replace(/'/g, '&#39;'); }
 
   // ---------- 截图保存 ----------
   function openShotModal(shot) {
@@ -177,6 +248,11 @@
   function render(st) {
     if (!st || st.t !== 'state') return;
 
+    if (st.catalog) {
+      renderCatalog(st.catalog);
+      st.catalog = null;
+    }
+
     if (st.shot) {
       openShotModal(st.shot);
       st.shot = null;
@@ -234,4 +310,5 @@
 
   if (wv) wv.addEventListener('message', function (ev) { render(ev.data); });
   post('ready');
+  setTimeout(function () { post('scan'); }, 600);
 })();

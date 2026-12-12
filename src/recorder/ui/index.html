@@ -27,35 +27,59 @@
     </div>
   </header>
 
-  <div class="body rdr-body">
+  <nav class="rdr-tabs" aria-label="模块">
+    <button class="rdr-tab-btn is-on" data-tab="record" type="button">录制脚本</button>
+    <button class="rdr-tab-btn" data-tab="shots" type="button">脚本截图</button>
+  </nav>
 
-    <section class="card rdr-status" aria-label="录制状态">
-      <div class="card-head">
-        <h2>录制状态</h2>
-        <span class="tag" id="state-tag">待机</span>
-      </div>
-      <div class="rdr-timer" id="timer">00:00</div>
-      <div class="rdr-meta">
-        <span id="count">0 个事件</span>
-        <span id="hint">正在查找游戏窗口…</span>
-      </div>
-    </section>
+  <!-- ================= 模块一：录制 ================= -->
+  <div class="rdr-tab-panel" id="tab-record">
+    <div class="body rdr-body">
+      <section class="card rdr-status" aria-label="录制状态">
+        <div class="card-head">
+          <h2>录制状态</h2>
+          <span class="tag" id="state-tag">待机</span>
+        </div>
+        <div class="rdr-timer" id="timer">00:00</div>
+        <div class="rdr-meta">
+          <span id="count">0 个事件</span>
+          <span id="hint">正在查找游戏窗口…</span>
+        </div>
+      </section>
 
-    <section class="card rdr-log" aria-label="最近记录">
-      <div class="card-head">
-        <h2>最近记录</h2>
-        <span class="tag" id="log-count">0</span>
-      </div>
-      <div class="rdr-lines" id="lines">还没有记录</div>
-    </section>
+      <section class="card rdr-log" aria-label="最近记录">
+        <div class="card-head">
+          <h2>最近记录</h2>
+          <span class="tag" id="log-count">0</span>
+        </div>
+        <div class="rdr-lines" id="lines">还没有记录</div>
+      </section>
+    </div>
+
+    <footer class="rdr-foot">
+      <button class="btn rdr-toggle" id="toggle" type="button">F9 开始录制</button>
+      <button class="btn btn-soft rdr-save" id="save" type="button">保存脚本</button>
+      <p class="rdr-tip">热键：F9 开始 / F10 停止 · 保存位置：scripts 文件夹</p>
+    </footer>
   </div>
 
-  <footer class="rdr-foot">
-    <button class="btn rdr-toggle" id="toggle" type="button">F9 开始录制</button>
-    <button class="btn btn-soft rdr-save" id="save" type="button">保存脚本</button>
-    <button class="btn rdr-shot" id="shot" type="button">F5 截图</button>
-    <p class="rdr-tip">热键：F9 开始 / F10 停止 / F5 截图 · 保存位置：scripts 文件夹</p>
-  </footer>
+  <!-- ================= 模块二：脚本截图 ================= -->
+  <div class="rdr-tab-panel" id="tab-shots" hidden>
+    <div class="rdr-shots-head">
+      <div>
+        <h2>需要截图的脚本</h2>
+        <p>自动扫描 scripts 里带 <code>find</code> 步骤的脚本，点「截图」框选目标即可保存。</p>
+      </div>
+      <button class="btn btn-soft rdr-refresh" id="shots-refresh" type="button">刷新</button>
+    </div>
+    <div class="rdr-shots" id="shot-list">
+      <p class="rdr-shots-empty">正在扫描脚本…</p>
+    </div>
+    <footer class="rdr-foot">
+      <button class="btn rdr-shot" id="shot" type="button">F5 自由截图</button>
+      <p class="rdr-tip">「截图」按脚本里的模板名存到 templates\detect · 可重复截覆盖旧的</p>
+    </footer>
+  </div>
 
   <div class="rdr-toast" id="toast" hidden></div>
 

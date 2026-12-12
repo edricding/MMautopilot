@@ -17,6 +17,17 @@ using Microsoft.Web.WebView2.Wpf;
 namespace MMRecorder
 {
     /// <summary>一条录制事件。</summary>
+    /// <summary>脚本里的一条截图需求（一个 find 步骤）。</summary>
+    public class ShotTarget
+    {
+        public string Script = "";   // 脚本 id（相对路径）
+        public string Name = "";     // 脚本显示名
+        public string Folder = "";
+        public string Tpl = "";      // 模板名
+        public string Desc = "";
+        public string Region = "";
+    }
+
     public class RecEvent
     {
         public int T;
@@ -110,6 +121,9 @@ namespace MMRecorder
         private string _outDir = "";
         private byte[] _shotPng;
         private string _shotDir = "";
+        private System.Collections.Generic.List<ShotTarget> _shotTargets = new System.Collections.Generic.List<ShotTarget>();
+        private int _catalogSeq;
+        private int _catalogSent = -1;
         private int _shotW, _shotH;
         private int _shotSeq;
         private int _shotSent = -1;
@@ -317,6 +331,14 @@ namespace MMRecorder
                 SaveScript(msg.Substring(5));
                 return;
             }
+            if (msg.StartsWith("jserr:", StringComparison.Ordinal)) { LogLine("JS 错误：" + msg.Substring(6)); return; }
+            if (msg == "scan") { ScanShotCatalog(); PushState(); return; }
+            if (msg.StartsWith("shoot:", StringComparison.Ordinal))
+            {
+                string[] parts = msg.Substring(6).Split('|');
+                if (parts.Length >= 2) BeginTemplateShot(parts[0], parts[1]);
+                return;
+            }
             switch (msg)
             {
                 case "toggle": if (_recording) StopRecording(); else StartRecording(); break;
@@ -349,7 +371,9 @@ namespace MMRecorder
                   .Append(",\"count\":").Append(_events.Count)
                   .Append(",\"hint\":\"").Append(Esc(_hint))
                   .Append("\",\"dir\":\"").Append(Esc(DefaultDir()))
-                  .Append("\",\"shot\":")
+                  .Append("\",\"catalog\":")
+                  .Append(_catalogSent == _catalogSeq ? "null" : CatalogJson())
+                  .Append(",\"shot\":")
                   .Append(_shotPng != null && _shotSent != _shotSeq
                           ? ("{\"w\":" + _shotW + ",\"h\":" + _shotH + ",\"name\":\"截图 " + DateTime.Now.ToString("MM-dd HH-mm") + "\",\"dir\":\"" + Esc(ShotDir()) + "\"}")
                           : "null")
@@ -366,9 +390,33 @@ namespace MMRecorder
                 sb.Append("]}");
                 if (_toastSent != _toastSeq) _toastSent = _toastSeq;
                 if (_shotPng != null && _shotSent != _shotSeq) _shotSent = _shotSeq;
+                if (_catalogSent != _catalogSeq) _catalogSent = _catalogSeq;
                 _web.CoreWebView2.PostWebMessageAsJson(sb.ToString());
             }
             catch { }
+        }
+
+        /// <summary>把截图目标清单拼成 JSON。</summary>
+        private string CatalogJson()
+        {
+            var sb = new StringBuilder();
+            sb.Append("[");
+            for (int i = 0; i < _shotTargets.Count; i++)
+            {
+                var t = _shotTargets[i];
+                if (i > 0) sb.Append(',');
+                bool exists = File.Exists(TemplatePath(t.Tpl));
+                sb.Append("{\"script\":\"").Append(Esc(t.Script))
+                  .Append("\",\"name\":\"").Append(Esc(t.Name))
+                  .Append("\",\"folder\":\"").Append(Esc(t.Folder))
+                  .Append("\",\"tpl\":\"").Append(Esc(t.Tpl))
+                  .Append("\",\"desc\":\"").Append(Esc(t.Desc))
+                  .Append("\",\"region\":\"").Append(Esc(t.Region))
+                  .Append("\",\"exists\":").Append(exists ? "true" : "false")
+                  .Append("}");
+            }
+            sb.Append("]");
+            return sb.ToString();
         }
 
         private int _lastT;
@@ -618,6 +666,151 @@ namespace MMRecorder
             catch (Exception ex)
             {
                 SetToast("保存截图失败：" + ex.Message, "err");
+                PushState();
+            }
+        }
+
+        /// <summary>扫 scripts 目录，收集所有脚本里的 find 步骤（需要截图的地方）。</summary>
+        private void ScanShotCatalog()
+        {
+            _shotTargets.Clear();
+            try
+            {
+                string dir = Path.Combine(Program.AppDir, "scripts");
+                if (!Directory.Exists(dir)) { LogLine("scan: scripts 目录不存在"); return; }
+
+                string[] files = Directory.GetFiles(dir, "*.mmap", SearchOption.AllDirectories);
+                Array.Sort(files, StringComparer.OrdinalIgnoreCase);
+                var ser = new System.Web.Script.Serialization.JavaScriptSerializer();
+                ser.MaxJsonLength = 8 * 1024 * 1024;
+
+                foreach (string file in files)
+                {
+                    try
+                    {
+                        var root = ser.Deserialize<Dictionary<string, object>>(File.ReadAllText(file));
+                        if (root == null) continue;
+                        string id = "";
+                        try { id = file.Substring(dir.Length).TrimStart('\\', '/'); } catch { id = Path.GetFileName(file); }
+                        id = id.Substring(0, id.Length - Path.GetExtension(id).Length).Replace('\\', '/');
+
+                        string name = root.ContainsKey("name") ? Convert.ToString(root["name"]) : Path.GetFileNameWithoutExtension(file);
+                        string folder = id.Contains("/") ? id.Substring(0, id.LastIndexOf('/')) : "";
+
+                        object stepsObj;
+                        if (!root.TryGetValue("steps", out stepsObj)) continue;
+                        var steps = stepsObj as System.Collections.IList;
+                        if (steps == null) continue;
+
+                        CollectFinds(steps, id, name, folder);
+                    }
+                    catch (Exception ex) { LogLine("scan " + Path.GetFileName(file) + " 失败：" + ex.Message); }
+                }
+                LogLine("scan: " + _shotTargets.Count + " 个截图目标");
+                _catalogSeq++;
+            }
+            catch (Exception ex) { LogLine("scan failed: " + ex.Message); }
+        }
+
+        private void CollectFinds(System.Collections.IList steps, string id, string name, string folder)
+        {
+            foreach (object o in steps)
+            {
+                var step = o as Dictionary<string, object>;
+                if (step == null) continue;
+                string op = step.ContainsKey("op") ? Convert.ToString(step["op"]) : "";
+                if (op == "find" && step.ContainsKey("template"))
+                {
+                    var t = new ShotTarget();
+                    t.Script = id; t.Name = name; t.Folder = folder;
+                    t.Tpl = Convert.ToString(step["template"]);
+                    t.Desc = step.ContainsKey("desc") ? Convert.ToString(step["desc"]) : t.Tpl;
+                    t.Region = "";
+                    object rg;
+                    if (step.TryGetValue("region", out rg) && rg is System.Collections.IList)
+                    {
+                        var arr = (System.Collections.IList)rg;
+                        var parts = new System.Collections.Generic.List<string>();
+                        foreach (object v in arr) parts.Add(Convert.ToString(v));
+                        t.Region = string.Join(",", parts.ToArray());
+                    }
+                    _shotTargets.Add(t);
+                }
+                // loop / branch 里的子步骤也扫
+                foreach (string k in new string[] { "steps", "then", "else" })
+                {
+                    object sub;
+                    if (step.TryGetValue(k, out sub))
+                    {
+                        var list = sub as System.Collections.IList;
+                        if (list != null) CollectFinds(list, id, name, folder);
+                    }
+                }
+            }
+        }
+
+        private string TemplatePath(string tpl)
+        {
+            return Path.Combine(Program.AppDir, "templates", "detect", tpl + ".png");
+        }
+
+        /// <summary>给某条脚本的某个模板截图：拖拽选区后直接覆盖保存到 templates/detect。</summary>
+        private void BeginTemplateShot(string scriptId, string tpl)
+        {
+            try
+            {
+                LogLine("shoot: " + scriptId + " / " + tpl);
+                var wasState = WindowState;
+                Hide();
+                var overlay = new CaptureOverlayWindow();
+                overlay.Finished += delegate(bool ok)
+                {
+                    System.Drawing.Rectangle? rect = overlay.PickedPixels;
+                    Show();
+                    WindowState = wasState == WindowState.Minimized ? WindowState.Normal : wasState;
+                    Activate();
+                    if (!ok || !rect.HasValue) return;
+
+                    var timer = new System.Windows.Threading.DispatcherTimer();
+                    timer.Interval = TimeSpan.FromMilliseconds(160);
+                    timer.Tick += delegate
+                    {
+                        timer.Stop();
+                        SaveTemplateShot(rect.Value, scriptId, tpl);
+                    };
+                    timer.Start();
+                };
+                overlay.Show();
+                overlay.Activate();
+            }
+            catch (Exception ex)
+            {
+                Show();
+                SetToast("截图失败：" + ex.Message, "err");
+                PushState();
+            }
+        }
+
+        private void SaveTemplateShot(System.Drawing.Rectangle r, string scriptId, string tpl)
+        {
+            try
+            {
+                string path = TemplatePath(tpl);
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                using (var bmp = new System.Drawing.Bitmap(r.Width, r.Height))
+                {
+                    using (var g = System.Drawing.Graphics.FromImage(bmp))
+                        g.CopyFromScreen(r.Left, r.Top, 0, 0, new System.Drawing.Size(r.Width, r.Height));
+                    bmp.Save(path, System.Drawing.Imaging.ImageFormat.Png);
+                }
+                LogLine("template saved: " + path + " (" + r.Width + "x" + r.Height + ")");
+                SetToast("已保存模板 " + tpl + ".png（" + r.Width + "×" + r.Height + "）", "ok");
+                ScanShotCatalog();
+                PushState();
+            }
+            catch (Exception ex)
+            {
+                SetToast("保存模板失败：" + ex.Message, "err");
                 PushState();
             }
         }
