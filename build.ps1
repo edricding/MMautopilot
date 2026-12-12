@@ -91,6 +91,7 @@ Copy-Item (Join-Path $lib 'Microsoft.Web.WebView2.Wpf.dll')  (Join-Path $bin 'Mi
 Copy-Item (Join-Path $here 'assets\icon\app.ico')            (Join-Path $bin 'app.ico') -Force
 Copy-Item (Join-Path $here 'assets\icon\recorder.ico')       (Join-Path $bin 'recorder.ico') -Force
 Copy-Item (Join-Path $here 'ocr.ps1')                        (Join-Path $bin 'ocr.ps1') -Force
+Copy-Item (Join-Path $here 'tools\capture-template.cmd')    (Join-Path $bin 'capture-template.cmd') -Force
 
 # WinDivert（抓包驱动）：dll 与 sys 必须放在同一目录
 if (Test-Path (Join-Path $lib 'WinDivert.dll')) {

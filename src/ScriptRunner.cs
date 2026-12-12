@@ -357,6 +357,20 @@ namespace HermesLite
                         }
                         break;
 
+                    case "find":
+                        {
+                            string tplName = Str(step, "template", "");
+                            List<object> rg = GetList(step, "region");
+                            bool click = !step.ContainsKey("click") || Convert.ToBoolean(step["click"]);
+                            int timeout = (int)Num(step, "timeoutMs", 3000);
+                            int interval = (int)Num(step, "intervalMs", 250);
+                            double minScore = Num(step, "minScore", 0.10);
+                            if (tplName.Length == 0) { Emit("find 步骤缺少 template"); break; }
+                            FindAndClick(tplName, rg, click, timeout, interval, minScore,
+                                         Str(step, "desc", ""));
+                        }
+                        break;
+
                     case "key":
                         {
                             string k = Str(step, "key", "");
@@ -440,6 +454,100 @@ namespace HermesLite
         private const uint MOUSEEVENTF_WHEEL = 0x0800;
 
         /// <summary>向游戏窗口发一个按键（单字符，如 "c"）。</summary>
+
+        /// <summary>
+        /// 在游戏窗口的指定区域内查找模板图；找到后（可选）点击中心点。
+        /// region 为 [x, y, w, h]（窗口客户区坐标），省略则整窗搜索。
+        /// </summary>
+        private void FindAndClick(string tplName, List<object> region, bool click,
+                                  int timeoutMs, int intervalMs, double minScore, string desc)
+        {
+            string tplPath = Path.Combine(MainWindow.AppDir, "templates", "detect", tplName + ".png");
+            if (!File.Exists(tplPath))
+            {
+                Emit("找不到模板：" + tplPath);
+                return;
+            }
+
+            Bitmap tpl = null;
+            try { tpl = new Bitmap(tplPath); }
+            catch (Exception ex) { Emit("模板加载失败：" + ex.Message); return; }
+
+            int x0 = 0, y0 = 0, rw = 0, rh = 0;
+            if (region != null && region.Count >= 4)
+            {
+                x0 = (int)Num2(region, 0); y0 = (int)Num2(region, 1);
+                rw = (int)Num2(region, 2); rh = (int)Num2(region, 3);
+            }
+
+            DateTime deadline = DateTime.Now.AddMilliseconds(Math.Max(200, timeoutMs));
+            int tries = 0;
+            try
+            {
+                while (!_stop && DateTime.Now < deadline)
+                {
+                    tries++;
+                    Bitmap shot = Cap.Capture(_hwnd, 0);
+                    if (shot == null) { Sleep(Math.Max(80, intervalMs)); continue; }
+
+                    try
+                    {
+                        int cx = x0, cy = y0;
+                        int cw = rw > 0 ? rw : shot.Width - x0;
+                        int ch = rh > 0 ? rh : shot.Height - y0;
+                        if (cx < 0) cx = 0;
+                        if (cy < 0) cy = 0;
+                        if (cx + cw > shot.Width) cw = shot.Width - cx;
+                        if (cy + ch > shot.Height) ch = shot.Height - cy;
+                        if (cw <= tpl.Width || ch <= tpl.Height)
+                        {
+                            Emit("查找区域太小或越界");
+                            return;
+                        }
+
+                        using (Bitmap crop = new Bitmap(cw, ch))
+                        {
+                            using (Graphics g = Graphics.FromImage(crop))
+                                g.DrawImage(shot, new Rectangle(0, 0, cw, ch),
+                                            new Rectangle(cx, cy, cw, ch), GraphicsUnit.Pixel);
+
+                            double score;
+                            System.Drawing.Point? hit = PanelReader.FindIcon(crop, tpl, out score, ch);
+                            if (hit.HasValue)
+                            {
+                                // score 是采样点绝对差总和，换算成 0~1 的相对误差
+                                int samples = 0;
+                                for (int ty = 0; ty < tpl.Height; ty += 3)
+                                    for (int tx = 0; tx < tpl.Width; tx += 3) samples++;
+                                double norm = samples <= 0 ? 1 : score / (samples * 3.0 * 255.0);
+
+                                if (norm <= minScore)
+                                {
+                                    int px = cx + hit.Value.X;
+                                    int py = cy + hit.Value.Y;
+                                    Emit("找到「" + (string.IsNullOrEmpty(desc) ? tplName : desc) + "」(" + px + "," + py
+                                         + ") 误差 " + norm.ToString("0.000") + "，第 " + tries + " 次查找");
+                                    if (click) Tap(px, py, string.IsNullOrEmpty(desc) ? tplName : desc);
+                                    return;
+                                }
+                            }
+                        }
+                    }
+                    finally { shot.Dispose(); }
+
+                    Sleep(Math.Max(80, intervalMs));
+                }
+                Emit("未找到「" + (string.IsNullOrEmpty(desc) ? tplName : desc) + "」，已超时（" + timeoutMs + "ms）");
+            }
+            finally { if (tpl != null) tpl.Dispose(); }
+        }
+
+        private static double Num2(List<object> arr, int index)
+        {
+            if (arr == null || index >= arr.Count) return 0;
+            try { return Convert.ToDouble(arr[index]); } catch { return 0; }
+        }
+
         private void KeyPress(string key)
         {
             if (_hwnd == IntPtr.Zero) return;

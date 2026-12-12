@@ -534,6 +534,8 @@ namespace HermesLite
                     case "askok": { int ix = 0; int.TryParse(arg, out ix); _runner.AnswerAsk(ix); break; }
                     case "askcancel": _runner.CancelAsk(); break;
                     case "eval": InjectJs(arg); break;
+                    case "capture": CaptureRegion(arg); break;
+                    case "probe": ProbeTemplate(arg); break;
                     case "evalr": EvalLogged(arg); break;
                     case "jserr": Log("JS 错误：" + arg); break;
                     case "status": PushStatus(); break;
@@ -1402,6 +1404,92 @@ namespace HermesLite
         }
 
         /// <summary>打开坐标采集器（置顶小窗 + 全局热键）。</summary>
+        /// <summary>截取游戏窗口的一块区域存成 PNG（用来自制模板）。arg: name,x,y,w,h</summary>
+        /// <summary>模板自检：在指定区域找一次模板，把结果写进日志。arg: template,x,y,w,h</summary>
+        private void ProbeTemplate(string arg)
+        {
+            try
+            {
+                if (_bound == null) { Log("请先绑定游戏窗口"); return; }
+                string[] parts = (arg ?? "").Split(',');
+                string name = parts.Length > 0 ? parts[0].Trim() : "";
+                if (name.Length == 0) { Log("用法：probe:模板名,x,y,w,h"); return; }
+                int x = parts.Length > 1 ? int.Parse(parts[1].Trim()) : 0;
+                int y = parts.Length > 2 ? int.Parse(parts[2].Trim()) : 0;
+                int w = parts.Length > 3 ? int.Parse(parts[3].Trim()) : 0;
+                int h = parts.Length > 4 ? int.Parse(parts[4].Trim()) : 0;
+
+                string tplPath = Path.Combine(MainWindow.AppDir, "templates", "detect", name + ".png");
+                if (!File.Exists(tplPath)) { Log("模板不存在：" + tplPath); return; }
+
+                using (var tpl = new SD.Bitmap(tplPath))
+                using (var shot = Cap.Capture(_bound.Handle, 0))
+                {
+                    if (shot == null) { Log("截图失败"); return; }
+                    if (w <= 0) w = shot.Width - x;
+                    if (h <= 0) h = shot.Height - y;
+                    if (x + w > shot.Width) w = shot.Width - x;
+                    if (y + h > shot.Height) h = shot.Height - y;
+
+                    using (var crop = new SD.Bitmap(w, h))
+                    {
+                        using (var g = SD.Graphics.FromImage(crop))
+                            g.DrawImage(shot, new SD.Rectangle(0, 0, w, h), new SD.Rectangle(x, y, w, h), SD.GraphicsUnit.Pixel);
+
+                        double score;
+                        var hit = PanelReader.FindIcon(crop, tpl, out score, h);
+                        int samples = 0;
+                        for (int ty = 0; ty < tpl.Height; ty += 3)
+                            for (int tx = 0; tx < tpl.Width; tx += 3) samples++;
+                        double norm = samples <= 0 ? 1 : score / (samples * 3.0 * 255.0);
+
+                        if (hit.HasValue)
+                            Log("probe " + name + "：找到 (" + (x + hit.Value.X) + "," + (y + hit.Value.Y) + ") 误差 " + norm.ToString("0.000"));
+                        else
+                            Log("probe " + name + "：未找到（区域 " + x + "," + y + " " + w + "x" + h + "）");
+                    }
+                }
+            }
+            catch (Exception ex) { Log("probe 失败：" + ex.Message); }
+        }
+
+        private void CaptureRegion(string arg)
+        {
+            try
+            {
+                if (_bound == null) { Log("请先绑定游戏窗口"); return; }
+                string[] parts = (arg ?? "").Split(',');
+                string name = parts.Length > 0 && parts[0].Trim().Length > 0 ? parts[0].Trim() : "shot";
+                int x = parts.Length > 1 ? int.Parse(parts[1].Trim()) : 0;
+                int y = parts.Length > 2 ? int.Parse(parts[2].Trim()) : 0;
+                int w = parts.Length > 3 ? int.Parse(parts[3].Trim()) : 0;
+                int h = parts.Length > 4 ? int.Parse(parts[4].Trim()) : 0;
+
+                var bmp = Cap.Capture(_bound.Handle, 0);
+                if (bmp == null) { Log("截图为空"); return; }
+                try
+                {
+                    if (w <= 0) w = bmp.Width - x;
+                    if (h <= 0) h = bmp.Height - y;
+                    if (x < 0) x = 0; if (y < 0) y = 0;
+                    if (x + w > bmp.Width) w = bmp.Width - x;
+                    if (y + h > bmp.Height) h = bmp.Height - y;
+
+                    string dir = Path.Combine(MainWindow.AppDir, "templates", "detect");
+                    Directory.CreateDirectory(dir);
+                    using (var crop = new SD.Bitmap(w, h))
+                    {
+                        using (var g = SD.Graphics.FromImage(crop))
+                                g.DrawImage(bmp, new SD.Rectangle(0, 0, w, h), new SD.Rectangle(x, y, w, h), SD.GraphicsUnit.Pixel);
+                        crop.Save(Path.Combine(dir, name + ".png"), SDI.ImageFormat.Png);
+                    }
+                    Log("已截图 " + name + ".png  (" + x + "," + y + " " + w + "x" + h + ")");
+                }
+                finally { bmp.Dispose(); }
+            }
+            catch (Exception ex) { Log("截图失败：" + ex.Message); }
+        }
+
         private void StartCalibration(string id)
         {
             try
@@ -1652,6 +1740,8 @@ namespace HermesLite
                 switch (c)
                 {
                     case "evalr": EvalLogged(arg); break;
+                    case "probe": ProbeTemplate(arg); break;
+                    case "capture": CaptureRegion(arg); break;
                     case "eval": InjectJs(arg); break;
                     case "start": StartEngine(arg); break;
                     case "queue": StartEngine("queue:" + arg); break;
