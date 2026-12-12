@@ -35,7 +35,7 @@ namespace HermesLite
         /// </summary>
         public static int SaveCalibration(string scriptId, List<CalibTarget> targets)
         {
-            string file = Path.Combine(MainWindow.AppDir, "scripts", scriptId + ".mmap");
+            string file = Path.Combine(ScriptStore.Dir, scriptId + ".mmap");
             if (!File.Exists(file)) return 0;
             string json = File.ReadAllText(file, Encoding.UTF8);
             var ser = new JavaScriptSerializer();

@@ -31,14 +31,35 @@ namespace HermesLite
     /// </summary>
     public static class ScriptStore
     {
+        /// <summary>
+        /// 唯一脚本库目录。
+        /// 开发运行时在 <仓库根>\scripts（随 git 版本管理）；
+        /// 如果不存在（比如把 bin 单独拷出去用），退回 exe 同级的 scripts。
+        /// </summary>
         public static string Dir
         {
             get
             {
-                string d = Path.Combine(MainWindow.AppDir, "scripts");
+                string d = Resolve();
                 try { if (!Directory.Exists(d)) Directory.CreateDirectory(d); } catch { }
                 return d;
             }
+        }
+
+        private static string Resolve()
+        {
+            string appDir = MainWindow.AppDir;
+            try
+            {
+                DirectoryInfo parent = Directory.GetParent(appDir.TrimEnd('\\', '/'));
+                if (parent != null)
+                {
+                    string repoScripts = Path.Combine(parent.FullName, "scripts");
+                    if (Directory.Exists(repoScripts)) return repoScripts;
+                }
+            }
+            catch { }
+            return Path.Combine(appDir, "scripts");
         }
 
         /// <summary>目录签名：文件数 + 每个文件的修改时间，用来判断要不要重读。</summary>

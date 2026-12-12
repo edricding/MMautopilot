@@ -108,7 +108,7 @@ if (Test-Path (Join-Path $lib 'interception.dll')) {
   Copy-Item (Join-Path $lib 'interception.dll') (Join-Path $bin 'driver\interception.dll') -Force
 }
 
-foreach ($d in @('templates', 'scripts')) {
+foreach ($d in @('templates')) {
   $srcDir = Join-Path $here $d
   $dstDir = Join-Path $bin $d
   if (Test-Path $srcDir) {
@@ -122,16 +122,15 @@ Copy-Item (Join-Path $here 'src\recorder\ui') (Join-Path $bin 'recorder-ui') -Re
 Copy-Item (Join-Path $here 'src\ui\style.css') (Join-Path $bin 'recorder-ui\style.css') -Force
 
 
-# 脚本复制校验：避免出现 bin\scripts 只有空文件夹的情况
+# 脚本库唯一路径：仓库根 scripts（主程序直接读这里），清掉旧的 bin\scripts 防止混淆
+Remove-Item (Join-Path $bin 'scripts') -Recurse -Force -ErrorAction SilentlyContinue
 $srcCount = 0
 Get-ChildItem (Join-Path $here 'scripts') -Recurse -Filter '*.mmap' -ErrorAction SilentlyContinue | ForEach-Object { $srcCount = $srcCount + 1 }
-$dstCount = 0
-Get-ChildItem (Join-Path $bin 'scripts') -Recurse -Filter '*.mmap' -ErrorAction SilentlyContinue | ForEach-Object { $dstCount = $dstCount + 1 }
-if ($srcCount -ne $dstCount) {
-  Write-Host ('script check FAILED: src=' + $srcCount + ' bin=' + $dstCount) -ForegroundColor Red
+if ($srcCount -eq 0) {
+  Write-Host 'script check FAILED: scripts 目录里没有 .mmap' -ForegroundColor Red
   exit 1
 }
-Write-Host ('script check OK: ' + $dstCount + ' mmap files') -ForegroundColor DarkGray
+Write-Host ('script check OK: ' + $srcCount + ' mmap files (scripts\)') -ForegroundColor DarkGray
 
 Remove-Item (Join-Path $bin 'ui') -Recurse -Force -ErrorAction SilentlyContinue
 Copy-Item (Join-Path $here 'src\ui') (Join-Path $bin 'ui') -Recurse -Force

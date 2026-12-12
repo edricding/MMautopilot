@@ -676,7 +676,7 @@ namespace MMRecorder
             _shotTargets.Clear();
             try
             {
-                string dir = Path.Combine(Program.AppDir, "scripts");
+                string dir = ScriptsDir();
                 if (!Directory.Exists(dir)) { LogLine("scan: scripts 目录不存在"); return; }
 
                 string[] files = Directory.GetFiles(dir, "*.mmap", SearchOption.AllDirectories);
@@ -845,10 +845,27 @@ namespace MMRecorder
             return d;
         }
 
+        /// <summary>脚本库目录：主程序用的是同一个（仓库根\scripts，没有就 exe 同级\scripts）。</summary>
+        private string ScriptsDir()
+        {
+            string appDir = Program.AppDir.TrimEnd('\\', '/');
+            try
+            {
+                string parent = System.IO.Path.GetDirectoryName(appDir);
+                if (!string.IsNullOrEmpty(parent))
+                {
+                    string repoScripts = System.IO.Path.Combine(parent, "scripts");
+                    if (System.IO.Directory.Exists(repoScripts)) return repoScripts;
+                }
+            }
+            catch { }
+            return System.IO.Path.Combine(appDir, "scripts");
+        }
+
         private string DefaultDir()
         {
             if (!string.IsNullOrEmpty(_outDir) && Directory.Exists(_outDir)) return _outDir;
-            string d = Path.Combine(Program.AppDir, "scripts");
+            string d = ScriptsDir();
             try { Directory.CreateDirectory(d); } catch { }
             return d;
         }
@@ -908,14 +925,8 @@ namespace MMRecorder
             {
                 int steps = Save(wantedName, dispName, type, author, desc, minutes, postDelay);
                 string savedPath = Path.Combine(_outDir, _lastFile);
-                string extra = "";
-                if (!string.IsNullOrEmpty(_lastSynced))
-                {
-                    extra = "（已同步到 bin\\scripts）";
-                    LogLine("save ok (synced): " + _lastSynced);
-                }
-                _hint = "已保存 " + steps + " 步：" + savedPath + extra;
-                SetToast("已保存 " + steps + " 步：" + savedPath + extra, "ok");
+                _hint = "已保存 " + steps + " 步：" + savedPath;
+                SetToast("已保存 " + steps + " 步：" + savedPath, "ok");
                 LogLine("save ok: " + _lastFile + " steps=" + steps);
                 PushState();
             }
@@ -936,7 +947,6 @@ namespace MMRecorder
         }
 
         private string _lastFile = "";
-        private string _lastSynced = "";
 
         private static string SanitizeName(string name)
         {
@@ -1029,38 +1039,7 @@ namespace MMRecorder
                 + "}\n";
             File.WriteAllText(Path.Combine(dir, _lastFile), json, new UTF8Encoding(false));
             _outDir = dir;
-            _lastSynced = TrySyncToRuntime(dir, _lastFile);
             return steps.Count;
-        }
-
-        /// <summary>如果保存到仓库源码的 scripts 目录，顺手复制一份到 bin\scripts（主程序只读那里）。</summary>
-        private string TrySyncToRuntime(string dir, string fileName)
-        {
-            try
-            {
-                string binDir = Program.AppDir.TrimEnd('\\');
-                string runtimeScripts = Path.Combine(binDir, "scripts");
-                string repoRoot = Path.GetDirectoryName(binDir);
-                if (string.IsNullOrEmpty(repoRoot)) return "";
-                string repoScripts = Path.Combine(repoRoot, "scripts");
-
-                string d = dir.TrimEnd('\\');
-                if (d.Equals(runtimeScripts.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)) return "";
-                if (!d.StartsWith(repoScripts, StringComparison.OrdinalIgnoreCase)) return "";
-
-                string rel = d.Substring(repoScripts.Length).TrimStart('\\');
-                string destDir = Path.Combine(runtimeScripts, rel);
-                Directory.CreateDirectory(destDir);
-                string dest = Path.Combine(destDir, fileName);
-                File.Copy(Path.Combine(dir, fileName), dest, true);
-                LogLine("sync -> " + dest);
-                return dest;
-            }
-            catch (Exception ex)
-            {
-                LogLine("sync failed: " + ex.Message);
-                return "";
-            }
         }
 
         private static string J(string v)
