@@ -180,6 +180,7 @@ namespace HermesLite
 
                 int times = 1;
                 int intervalSec = 0;
+                int postDelay = (int)Num(script, "postDelaySec", 0);
                 int retry = 0;
                 if (loopCfg != null)
                 {
@@ -229,10 +230,16 @@ namespace HermesLite
                     }
                     if (_stop) break;
 
-                    if (intervalSec > 0 && round < times)
+                    if (round < times && (postDelay > 0 || intervalSec > 0))
                     {
-                        Emit("等待 " + intervalSec + " 秒后进入第 " + (round + 1) + " 轮");
-                        Sleep(intervalSec * 1000);
+                        int total = Math.Max(0, postDelay) + Math.Max(0, intervalSec);
+                        string note = postDelay > 0 && intervalSec > 0
+                            ? ("（脚本间隔 " + postDelay + "s + 循环间隔 " + intervalSec + "s）")
+                            : (postDelay > 0 ? ("（脚本间隔 " + postDelay + "s）") : ("（循环间隔 " + intervalSec + "s）"));
+                        Emit("等待 " + total + " 秒后进入第 " + (round + 1) + " 轮" + note);
+                        if (postDelay > 0) Sleep(postDelay * 1000);
+                        if (_stop) break;
+                        if (intervalSec > 0) Sleep(intervalSec * 1000);
                     }
                 }
 

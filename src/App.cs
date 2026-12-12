@@ -1897,6 +1897,7 @@ namespace HermesLite
                   .Append("\",\"folder\":\"").Append(Esc(sc.Folder))
                   .Append("\",\"file\":\"").Append(Esc(sc.File))
                   .Append("\",\"minutes\":").Append(sc.Minutes)
+                  .Append(",\"postDelay\":").Append(sc.PostDelay)
                   .Append(",\"steps\":").Append(sc.Steps)
                   .Append(",\"kb\":").Append(Math.Max(1, sc.Size / 1024))
                   .Append(",\"broken\":").Append(sc.Broken ? "true" : "false")

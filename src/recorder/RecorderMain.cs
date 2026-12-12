@@ -859,6 +859,7 @@ namespace MMRecorder
             string wantedName = "";
             string dispName = "", type = "自定义", author = "录制", desc = "", dir = "";
             int minutes = 5;
+            int postDelay = 3;
             try
             {
                 if (!string.IsNullOrEmpty(payload) && payload.TrimStart().StartsWith("{"))
@@ -875,6 +876,8 @@ namespace MMRecorder
                         if (d.ContainsKey("dir")) dir = Convert.ToString(d["dir"]);
                         int m0;
                         if (d.ContainsKey("minutes") && int.TryParse(Convert.ToString(d["minutes"]), out m0)) minutes = m0;
+                        int pd0;
+                        if (d.ContainsKey("postDelay") && int.TryParse(Convert.ToString(d["postDelay"]), out pd0)) postDelay = pd0;
                     }
                 }
                 else wantedName = payload;
@@ -892,6 +895,7 @@ namespace MMRecorder
             wantedName = SanitizeName(wantedName);
             if (string.IsNullOrEmpty(dispName)) dispName = wantedName;
             if (minutes < 1) minutes = 1; if (minutes > 600) minutes = 600;
+            if (postDelay < 0) postDelay = 0; if (postDelay > 600) postDelay = 600;
             LogLine("save: events=" + _events.Count);
             if (_events.Count == 0)
             {
@@ -902,7 +906,7 @@ namespace MMRecorder
             }
             try
             {
-                int steps = Save(wantedName, dispName, type, author, desc, minutes);
+                int steps = Save(wantedName, dispName, type, author, desc, minutes, postDelay);
                 _hint = "已保存 " + steps + " 步：" + Path.Combine(_outDir, _lastFile);
                 SetToast("已保存 " + steps + " 步：" + Path.Combine(_outDir, _lastFile), "ok");
                 LogLine("save ok: " + _lastFile + " steps=" + steps);
@@ -936,7 +940,7 @@ namespace MMRecorder
             return name;
         }
 
-        private int Save(string wantedName, string dispName, string type, string author, string desc, int minutes)
+        private int Save(string wantedName, string dispName, string type, string author, string desc, int minutes, int postDelay)
         {
             var steps = new List<string>();
             int lastT = 0;
@@ -1011,7 +1015,8 @@ namespace MMRecorder
                 + "  \"author\": \"" + J(author) + "\",\n"
                 + "  \"description\": \"" + J(string.IsNullOrEmpty(desc) ? ("由 MMRecorder 录制生成，共 " + steps.Count + " 步。") : desc) + "\",\n"
                 + "  \"estMinutes\": " + minutes + ",\n"
-                + "  \"loop\": { \"times\": 1, \"intervalSec\": 5, \"onError\": \"retry\", \"retry\": 1 },\n"
+                + "  \"postDelaySec\": " + postDelay + ",\n"
+                + "  \"loop\": { \"times\": 1, \"intervalSec\": 0, \"onError\": \"retry\", \"retry\": 1 },\n"
                 + "  \"steps\": [\n    " + string.Join(",\n    ", steps.ToArray()) + "\n  ]\n"
                 + "}\n";
             File.WriteAllText(Path.Combine(dir, _lastFile), json, new UTF8Encoding(false));

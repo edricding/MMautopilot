@@ -7,21 +7,44 @@
   "author": "内置",
   "description": "按 TAB，然后在右下角区域查找 attack.png，找到就点它的中心。演示 find 步骤的用法。",
   "estMinutes": 1,
-  "loop": { "times": 1, "intervalSec": 2, "onError": "retry", "retry": 0 },
+  "loop": {
+    "times": 1,
+    "intervalSec": 2,
+    "onError": "retry",
+    "retry": 0
+  },
   "steps": [
-    { "op": "log", "message": "按 TAB" },
-    { "op": "key", "key": "tab" },
-    { "op": "wait", "ms": 400 },
+    {
+      "op": "log",
+      "message": "按 TAB"
+    },
+    {
+      "op": "key",
+      "key": "tab"
+    },
+    {
+      "op": "wait",
+      "ms": 400
+    },
     {
       "op": "find",
       "template": "attack",
-      "region": [1200, 950, 416, 289],
+      "region": [
+        1200,
+        950,
+        416,
+        289
+      ],
       "timeoutMs": 2500,
       "intervalMs": 200,
       "minScore": 0.12,
       "click": true,
       "desc": "攻击按钮"
     },
-    { "op": "log", "message": "示例结束" }
-  ]
+    {
+      "op": "log",
+      "message": "示例结束"
+    }
+  ],
+  "postDelaySec": 2
 }

@@ -376,7 +376,8 @@ function renderScripts() {
     btn.innerHTML =
       '<span class="check"><svg viewBox="0 0 12 12"><path d="M2 6.2l2.6 2.6L10 3.4"/></svg></span>' +
       '<span class="script-main"><b>' + esc(s.name) + '</b>' +
-      '<span>' + esc(s.type) + ' · ' + esc(s.author) + ' · ' + s.kb + ' KB · ' + s.steps + ' 步</span></span>' +
+      '<span>' + esc(s.type) + ' · ' + esc(s.author) + ' · ' + s.kb + ' KB · ' + s.steps + ' 步'
+        + (s.postDelay > 0 ? ' · 间隔 ' + s.postDelay + 's' : '') + '</span></span>' +
       '<span class="script-meta">' + (s.minutes || 0) + ' min</span>';
     btn.addEventListener('click', function () { toggleScript(s.id); });
     li.appendChild(btn);

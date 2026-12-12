@@ -193,6 +193,7 @@ window.addEventListener("error", function (e) { try { if (window.chrome && chrom
     if (type) type.value = '自定义';
     if (author && !author.value) author.value = '录制';
     if (min) min.value = 5;
+    var pd = $('f-postdelay'); if (pd) pd.value = 3;
     if (dir) dir.value = curDir || '';
     m.hidden = false;
     setTimeout(function () { try { if (file) file.focus(); } catch (e) { } }, 30);
@@ -225,6 +226,7 @@ window.addEventListener("error", function (e) { try { if (window.chrome && chrom
       author: (($('f-author') && $('f-author').value) || '').trim(),
       desc: (($('f-desc') && $('f-desc').value) || '').trim(),
       minutes: ($('f-min') && $('f-min').value) || '5',
+      postDelay: ($('f-postdelay') && $('f-postdelay').value) || '3',
       dir: (($('f-dir') && $('f-dir').value) || '').trim()
     };
     closeSaveForm();

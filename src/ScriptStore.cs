@@ -19,6 +19,7 @@ namespace HermesLite
         public string Folder = "";      // 相对 scripts 的子目录（空 = 根）
         public int Minutes = 0;
         public int Steps = 0;
+        public int PostDelay = 0;   // 脚本自带的每轮后间隔（秒）
         public long Size = 0;
         public bool Broken = false;
         public string Error = "";
@@ -111,6 +112,7 @@ namespace HermesLite
                 si.Author = Str(root, "author", "未署名");
                 si.Desc = Str(root, "description", "");
                 si.Minutes = Int(root, "estMinutes", 0);
+                si.PostDelay = Int(root, "postDelaySec", 0);
 
                 object stepsObj;
                 if (root.TryGetValue("steps", out stepsObj))
