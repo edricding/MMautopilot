@@ -202,7 +202,7 @@ namespace HermesLite
                     _rounds = round;
                     _progress = (int)((double)(round - 1) / times * 100);
                     Raise();
-                    Emit("第 " + round + "/" + times + " 轮");
+                    Emit("第 " + round + " 轮开始（共 " + times + " 轮）");
 
                     // 失败重试：本轮抛异常时重跑，最多 retry 次
                     int tries = 0;
@@ -231,7 +231,7 @@ namespace HermesLite
 
                     if (intervalSec > 0 && round < times)
                     {
-                        Emit("等待 " + intervalSec + " 秒后进入下一轮");
+                        Emit("等待 " + intervalSec + " 秒后进入第 " + (round + 1) + " 轮");
                         Sleep(intervalSec * 1000);
                     }
                 }
@@ -404,6 +404,30 @@ namespace HermesLite
         // ---------------- 键盘 / 滚轮 ----------------
 
         [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern IntPtr GetForegroundWindow();
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool SetForegroundWindow(IntPtr hWnd);
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool IsIconic(IntPtr hWnd);
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool ShowWindow(IntPtr hWnd, int cmd);
+
+        /// <summary>点击前确认游戏窗口在前台，避免把点击发到本程序或桌面。</summary>
+        private bool EnsureGameForeground()
+        {
+            if (_hwnd == IntPtr.Zero) return false;
+            if (GetForegroundWindow() == _hwnd) return true;
+            try
+            {
+                if (IsIconic(_hwnd)) ShowWindow(_hwnd, 9);
+                SetForegroundWindow(_hwnd);
+                Sleep(250);
+            }
+            catch { }
+            return GetForegroundWindow() == _hwnd;
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
         private static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         private static extern bool ClientToScreen(IntPtr hWnd, ref Point pt);
@@ -419,6 +443,7 @@ namespace HermesLite
         private void KeyPress(string key)
         {
             if (_hwnd == IntPtr.Zero) return;
+            if (!EnsureGameForeground()) { Emit("游戏窗口不在前台，跳过按键 " + key); return; }
             char ch = key[0];
             int vk = char.IsLetter(ch) ? char.ToUpperInvariant(ch) : (int)ch;
             Jitter(120, 260);
@@ -431,6 +456,7 @@ namespace HermesLite
         /// <summary>鼠标移到窗口内坐标后滚动滚轮（delta<0 向下）。</summary>
         private void Scroll(int x, int y, int delta, int times)
         {
+            if (!EnsureGameForeground()) { Emit("游戏窗口不在前台，跳过滚轮"); return; }
             Point pt = new Point(x, y);
             ClientToScreen(_hwnd, ref pt);
             SetCursorPos(pt.X, pt.Y);
@@ -446,6 +472,11 @@ namespace HermesLite
 
         private void Tap(int x, int y, string desc)
         {
+            if (!EnsureGameForeground())
+            {
+                Emit("游戏窗口不在前台，跳过点击 " + x + "," + y);
+                return;
+            }
             // 拟人化：坐标 ±2px，前后随机延迟
             int jx = x + _rnd.Next(-2, 3);
             int jy = y + _rnd.Next(-2, 3);
@@ -462,6 +493,11 @@ namespace HermesLite
 
         private void Swipe(int x1, int y1, int x2, int y2, int ms)
         {
+            if (!EnsureGameForeground())
+            {
+                Emit("游戏窗口不在前台，跳过滑动");
+                return;
+            }
             Jitter(80, 200);
             if (InterceptionInput.Available)
                 InterceptionInput.Swipe(_hwnd, x1, y1, x2, y2, ms);

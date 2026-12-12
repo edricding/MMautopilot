@@ -693,7 +693,7 @@ function updateRunButtons() {
 setInterval(updateRunButtons, 700);
 
 /* ================= 吸附小窗 v2 ================= */
-const DOCK = { on: false, loops: 3, gap: 30, retry: 2, order: 'seq', infinite: false, id: '' };
+const DOCK = { on: false };   // 参数统一放在 PLAN，大小窗共用
 
 function isEngineRunning() {
   const st = (S.engine || {}).state;
@@ -794,7 +794,8 @@ function renderDock() {
     const secs = e.elapsed || 0;
     const mm = String(Math.floor(secs / 60)).padStart(2, '0');
     const ss = String(secs % 60).padStart(2, '0');
-    el2.textContent = '第 ' + (e.rounds || 0) + ' 轮 · ' + mm + ':' + ss;
+    const rt2 = (e.total || 0) > 0 ? ('第 ' + (e.rounds || 0) + ' / 共 ' + e.total + ' 轮') : ('第 ' + (e.rounds || 0) + ' 轮');
+    el2.textContent = rt2 + ' · ' + mm + ':' + ss;
   }
   const running = isEngineRunning();
   const run = $('dock-run');
@@ -805,13 +806,13 @@ function renderDock() {
   }
 
   const lo = $('dock-loops'), ga = $('dock-gap'), rt = $('dock-retry');
-  if (lo) lo.value = DOCK.infinite ? '∞' : DOCK.loops;
-  if (ga) ga.value = DOCK.gap;
-  if (rt) rt.value = DOCK.retry;
+  if (lo) { lo.value = PLAN.infinite ? '∞' : PlanValue('loops'); lo.readOnly = !!PLAN.infinite; }
+  if (ga) ga.value = PlanValue('gap');
+  if (rt) rt.value = PlanValue('retry');
   const inf = $('dock-infinite');
-  if (inf) inf.setAttribute('aria-pressed', DOCK.infinite ? 'true' : 'false');
+  if (inf) inf.setAttribute('aria-pressed', PLAN.infinite ? 'true' : 'false');
   document.querySelectorAll('#dock-order button').forEach(function (b) {
-    b.classList.toggle('is-on', b.dataset.v === DOCK.order);
+    b.classList.toggle('is-on', b.dataset.v === PLAN.order);
   });
 
   renderDockLog();
@@ -836,24 +837,25 @@ function renderDock() {
   if (run) run.addEventListener('click', function () {
     if (isEngineRunning()) { post('stop'); return; }
     if (!S.ready || selectedScripts.length === 0) return;
-    const loops = DOCK.infinite ? 9999 : DOCK.loops;
-    post('start:' + selectedScripts[0] + '|' + loops + '|' + DOCK.gap + '|' + DOCK.retry + '|' + DOCK.order);
+    const loops = PLAN.infinite ? 9999 : PlanValue('loops');
+    post('queue:' + selectedScripts.join(';') + '|' + loops + '|' + PlanValue('gap') + '|' + PlanValue('retry') + '|' + PLAN.order);
   });
 
   document.querySelectorAll('.dock-step button').forEach(function (b) {
     b.addEventListener('click', function () {
-      if (b.dataset.dstep) { DOCK.loops = Math.max(1, Math.min(999, DOCK.loops + parseInt(b.dataset.dstep, 10))); }
-      else if (b.dataset.gstep) { DOCK.gap = Math.max(0, Math.min(600, DOCK.gap + parseInt(b.dataset.gstep, 10))); }
-      else if (b.dataset.rstep) { DOCK.retry = Math.max(0, Math.min(10, DOCK.retry + parseInt(b.dataset.rstep, 10))); }
-      renderDock();
+      if (PLAN.infinite && b.dataset.dstep) return;
+      if (b.dataset.dstep) { PLAN.loops = Math.max(1, Math.min(99, PLAN.loops + parseInt(b.dataset.dstep, 10))); }
+      else if (b.dataset.gstep) { PLAN.gap = Math.max(0, Math.min(600, PLAN.gap + parseInt(b.dataset.gstep, 10))); }
+      else if (b.dataset.rstep) { PLAN.retry = Math.max(0, Math.min(10, PLAN.retry + parseInt(b.dataset.rstep, 10))); }
+      renderDock(); syncPlanInputs(); renderQueue();
     });
   });
 
   const inf = $('dock-infinite');
-  if (inf) inf.addEventListener('click', function () { DOCK.infinite = !DOCK.infinite; renderDock(); });
+  if (inf) inf.addEventListener('click', function () { PLAN.infinite = !PLAN.infinite; renderDock(); syncPlanInputs(); renderQueue(); });
 
   document.querySelectorAll('#dock-order button').forEach(function (b) {
-    b.addEventListener('click', function () { DOCK.order = b.dataset.v; renderDock(); });
+    b.addEventListener('click', function () { PLAN.order = b.dataset.v; renderDock(); });
   });
 })();
 
@@ -1142,9 +1144,15 @@ const PLAN_LIMITS = { loops: [1, 99], gap: [0, 600], retry: [0, 10] };
 function syncPlanInputs() {
   ['loops', 'gap', 'retry'].forEach(function (key) {
     const box = document.getElementById('v-' + key);
-    if (!box) return;
-    if (key === 'loops' && PLAN.infinite) { box.value = '∞'; box.readOnly = true; }
-    else { box.readOnly = false; box.value = String(PLAN[key]); }
+    if (box) {
+      if (key === 'loops' && PLAN.infinite) { box.value = '∞'; box.readOnly = true; }
+      else { box.readOnly = false; box.value = String(PLAN[key]); }
+    }
+    const mini = document.getElementById('dock-' + key);
+    if (mini) {
+      if (key === 'loops' && PLAN.infinite) { mini.value = '∞'; mini.readOnly = true; }
+      else { mini.readOnly = false; mini.value = String(PLAN[key]); }
+    }
   });
 }
 
@@ -1173,3 +1181,29 @@ function syncPlanInputs() {
   });
 });
 syncPlanInputs();
+
+/* ================= 小窗参数输入框（与 PLAN 联动） ================= */
+function PlanValue(key) { return String(PLAN[key]); }
+
+(function initDockPlanInputs() {
+  var map = { 'dock-loops': 'loops', 'dock-gap': 'gap', 'dock-retry': 'retry' };
+  Object.keys(map).forEach(function (id) {
+    var el2 = document.getElementById(id);
+    if (!el2) return;
+    var key = map[id], lim = PLAN_LIMITS[key];
+    function commit() {
+      if (key === 'loops' && PLAN.infinite) return;
+      var v = parseInt(String(el2.value).replace(/[^0-9]/g, ''), 10);
+      if (isNaN(v)) v = PLAN[key];
+      PLAN[key] = Math.min(lim[1], Math.max(lim[0], v));
+      el2.value = String(PLAN[key]);
+      syncPlanInputs();
+      renderDock();
+      renderQueue();
+    }
+    el2.addEventListener('blur', commit);
+    el2.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter') { ev.preventDefault(); commit(); el2.blur(); }
+    });
+  });
+})();
