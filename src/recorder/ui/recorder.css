@@ -255,8 +255,21 @@ body {
 }
 .rdr-save:disabled:hover { background: var(--violet-soft); color: var(--violet); }
 
-/* 截图按钮与尺寸提示 */
-.rdr-shot { height: 36px; font-size: 12px; border-radius: var(--r-ctl); }
+/* 截图按钮：和录制按钮同尺寸，马卡龙粉 */
+.rdr-shot {
+  height: 46px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: var(--r-ctl);
+  background: #FBD3DE;
+  color: #B4275B;
+  border: 1px solid #F6C1D2;
+  cursor: pointer;
+  transition: background .16s ease, transform .06s ease, border-color .16s ease;
+}
+.rdr-shot:hover { background: #F8C2D2; border-color: #F0AEC3; }
+.rdr-shot:active { transform: translateY(1px); }
+.rdr-shot:focus-visible { outline: 2px solid #E86B93; outline-offset: 2px; }
 .rdr-shot-meta {
   margin: 0 0 12px;
   font-family: "Cascadia Mono", Consolas, monospace;
