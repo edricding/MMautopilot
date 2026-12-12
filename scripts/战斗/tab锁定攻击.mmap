@@ -1,0 +1,21 @@
+{
+  "format": "mmap",
+  "version": 1,
+  "id": "战斗/tab锁定攻击",
+  "name": "战斗 · TAB 锁定后攻击",
+  "type": "战斗",
+  "author": "内置",
+  "description": "原地挂机：按 TAB 锁定最近的怪物，右下角出现攻击图标时立刻点它；没出现就等下一轮。每轮约 10 秒。",
+  "estMinutes": 60,
+  "postDelaySec": 10,
+  "loop": { "times": 1, "intervalSec": 0, "onError": "retry", "retry": 0 },
+  "steps": [
+    { "op": "log", "message": "按 TAB 锁定目标" },
+    { "op": "key", "key": "tab" },
+    { "op": "wait", "ms": 400 },
+
+    { "op": "find", "template": "attack", "region": [1100, 900, 516, 339], "timeoutMs": 1500, "intervalMs": 150, "minScore": 0.10, "click": true, "desc": "攻击按钮" },
+
+    { "op": "wait", "ms": 300 }
+  ]
+}

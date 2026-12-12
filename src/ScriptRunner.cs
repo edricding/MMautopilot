@@ -555,12 +555,53 @@ namespace HermesLite
             try { return Convert.ToDouble(arr[index]); } catch { return 0; }
         }
 
+
+        /// <summary>按键名 → 虚拟键码。支持 tab/space/enter/esc/shift/ctrl/alt/f1..f12/方向键/单字符。</summary>
+        private static int VkFor(string key)
+        {
+            if (string.IsNullOrEmpty(key)) return 0;
+            string k = key.Trim().ToLowerInvariant();
+            switch (k)
+            {
+                case "tab": return 0x09;
+                case "enter": case "return": return 0x0D;
+                case "esc": case "escape": return 0x1B;
+                case "space": return 0x20;
+                case "shift": return 0x10;
+                case "ctrl": case "control": return 0x11;
+                case "alt": return 0x12;
+                case "backspace": return 0x08;
+                case "delete": case "del": return 0x2E;
+                case "up": return 0x26;
+                case "down": return 0x28;
+                case "left": return 0x25;
+                case "right": return 0x27;
+                case "home": return 0x24;
+                case "end": return 0x23;
+                case "pageup": return 0x21;
+                case "pagedown": return 0x22;
+            }
+            if (k.Length == 1)
+            {
+                char ch = k[0];
+                if (ch >= 'a' && ch <= 'z') return 0x41 + (ch - 'a');
+                if (ch >= '0' && ch <= '9') return 0x30 + (ch - '0');
+                return (int)ch;
+            }
+            if (k.Length >= 2 && k[0] == 'f')
+            {
+                int n;
+                if (int.TryParse(k.Substring(1), out n) && n >= 1 && n <= 24) return 0x70 + (n - 1);
+            }
+            return 0;
+        }
+
         private void KeyPress(string key)
         {
             if (_hwnd == IntPtr.Zero) return;
             if (!EnsureGameForeground()) { Emit("游戏窗口不在前台，跳过按键 " + key); return; }
-            char ch = key[0];
-            int vk = char.IsLetter(ch) ? char.ToUpperInvariant(ch) : (int)ch;
+            int vk = VkFor(key);
+            if (vk <= 0) { Emit("不认识的按键：" + key); return; }
             Jitter(120, 260);
             PostMessage(_hwnd, WM_KEYDOWN, (IntPtr)vk, IntPtr.Zero);
             Sleep(60);
