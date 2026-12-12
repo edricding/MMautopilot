@@ -97,10 +97,45 @@ namespace HermesLite
             catch { }
         }
 
-        [STAThread]
+    private static Mutex _singleInstance = null;
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern IntPtr FindWindow(string cls, string title);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool ShowWindow(IntPtr hWnd, int cmd);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hWnd);
+    /// <summary>只允许一个 MMAutopilot 实例；重复启动时把已有窗口叫到前面并退出。</summary>
+    private static bool EnsureSingleInstance(string[] args)
+    {
+        // --shot 是命令行截图工具，可以和主程序同时跑
+        for (int i = 0; i < args.Length; i++)
+            if (args[i].StartsWith("--shot=")) return true;
+        bool createdNew;
+        _singleInstance = new Mutex(true, "Local\\MMAutopilot.SingleInstance", out createdNew);
+        if (createdNew) return true;
+        try
+        {
+            if (_singleInstance.WaitOne(0)) return true;   // 上一个进程异常退出留下的锁，已接管
+        }
+        catch (AbandonedMutexException) { return true; }
+        IntPtr hwnd = FindWindow(null, "MMAutopilot");
+        if (hwnd != IntPtr.Zero)
+        {
+            ShowWindow(hwnd, 9);          // SW_RESTORE
+            SetForegroundWindow(hwnd);
+        }
+        else
+        {
+            System.Windows.MessageBox.Show("MMAutopilot 已经在运行了。", "MMAutopilot",
+                System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
+        }
+        return false;
+    }
+    [STAThread]
         public static void Main(string[] args)
         {
             L("main start");
+            if (!EnsureSingleInstance(args)) { L("another instance is running, exit"); return; }
             try { W32.SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch { }
             for (int i = 0; i < args.Length; i++)
             {
