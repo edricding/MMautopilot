@@ -462,6 +462,17 @@ namespace HermesLite
         private readonly List<WindowInfo> _windows = new List<WindowInfo>();
         private readonly List<string> _events = new List<string>();
 
+        // ---- 远程控制（Cardputer 等小设备）----
+        private readonly List<string> _rcLines = new List<string>();   // "seq|HH:mm:ss|msg"
+        private long _rcSeq;
+        private readonly System.Threading.ManualResetEventSlim _rcSignal = new System.Threading.ManualResetEventSlim(false);
+        private bool _rcEnded;
+        private string _rcEndSummary = "";
+        private string _rcLastLine = "";
+        private string _notifyUrl = "";
+        private ScriptRunner.State _rcPrevState = ScriptRunner.State.Idle;
+        private DateTime _rcRunStart = DateTime.MinValue;
+
         private WindowInfo _bound;
         private ScreenSig _baseline;
         private AutopilotEngine _engine;
@@ -1649,6 +1660,7 @@ namespace HermesLite
             _queue.Clear();
             _queuePos = -1;
             _queueStopped = false;
+            RcReset();
             StartScript(id, ovLoops, ovGap, ovRetry);
         }
 
@@ -1692,6 +1704,7 @@ namespace HermesLite
                 _queuePos = 0;
                 _qLoops = loops; _qGap = gap; _qRetry = retry; _qOrder = order;
                 _queueStopped = false;
+                RcReset();
 
                 Log("执行队列启动：" + _queue.Count + " 个脚本（" + (_qOrder == "rand" ? "随机" : "顺序") + "），循环 "
                     + (_qLoops > 0 ? _qLoops.ToString() : "脚本默认") + " 次");
@@ -1765,8 +1778,10 @@ namespace HermesLite
                 int next = _queuePos + 1;
                 if (next >= _queue.Count)
                 {
+                    string summary = "队列完成，共 " + _queue.Count + " 个脚本";
                     Log("执行队列完成，共 " + _queue.Count + " 个脚本");
                     _queue.Clear(); _queuePos = -1;
+                    RcFinish("done", summary);
                     return;
                 }
 
@@ -1800,6 +1815,7 @@ namespace HermesLite
             try { if (_queueTimer != null) _queueTimer.Stop(); } catch { }
             if (_runner != null) _runner.Stop();
             _engine.Stop();
+            RcFinish("stopped", "手动停止");
         }
 
         private void PauseScript()
@@ -1817,6 +1833,7 @@ namespace HermesLite
             _api.PreviewProvider = PreviewPng;
             _api.PlainProvider = PlainStatus;
             _api.CommandHandler = OnRemoteCommand;
+        _api.RcHandler = RcRequest;
             _api.Logged = delegate(string m) { Log(m); };
 
             int port;
@@ -1894,6 +1911,187 @@ namespace HermesLite
             return string.Format("ok=1 login={0} score={1:0.00} game={2} engine={3} prog={4} kills={5} task={6}",
                 _loginState, _loginScore, (_bound != null) ? 1 : 0,
                 e.StateCode, e.Progress, e.Kills, e.TaskId);
+        }
+
+        // ================= 远程控制 API（给 Cardputer 这类小设备用） =================
+
+        private static string RcGet(Dictionary<string, string> q, string key, string fallback)
+        {
+            string v;
+            if (q != null && q.TryGetValue(key, out v) && v != null) return v.Trim();
+            return fallback;
+        }
+
+        private string RcStateCode()
+        {
+            ScriptRunner.State st = _runner != null ? _runner.Current : ScriptRunner.State.Idle;
+            return st == ScriptRunner.State.Running ? "running"
+                 : st == ScriptRunner.State.Paused ? "paused"
+                 : st == ScriptRunner.State.Done ? "done"
+                 : st == ScriptRunner.State.Error ? "error"
+                 : st == ScriptRunner.State.Stopped ? "stopped" : "idle";
+        }
+
+        private string RcStateJson()
+        {
+            int elapsed = 0;
+            try
+            {
+                if (!_rcEnded && _rcRunStart != DateTime.MinValue) elapsed = (int)(DateTime.Now - _rcRunStart).TotalSeconds;
+                if (elapsed < 0) elapsed = 0;
+            }
+            catch { }
+            StringBuilder sb = new StringBuilder();
+            sb.Append("{\"ok\":true")
+              .Append(",\"seq\":").Append(_rcSeq)
+              .Append(",\"state\":\"").Append(RcStateCode()).Append("\"")
+              .Append(",\"task\":\"").Append(Esc(_runner != null ? _runner.ScriptName : "")).Append("\"")
+              .Append(",\"round\":").Append(_runner != null ? _runner.Rounds : 0)
+              .Append(",\"rounds\":").Append(_runner != null ? _runner.TotalRounds : 0)
+              .Append(",\"elapsed\":").Append(elapsed)
+              .Append(",\"ready\":").Append(_verified ? "true" : "false")
+              .Append(",\"gold\":").Append(_hud.Gold)
+              .Append(",\"ended\":").Append(_rcEnded ? "true" : "false")
+              .Append(",\"endedText\":\"").Append(Esc(_rcEndSummary)).Append("\"")
+              .Append(",\"last\":\"").Append(Esc(_rcLastLine)).Append("\"")
+              .Append("}");
+            return sb.ToString();
+        }
+
+        private static long RcLineSeq(string line)
+        {
+            int p1 = line.IndexOf('|');
+            long v;
+            return (p1 > 0 && long.TryParse(line.Substring(0, p1), out v)) ? v : 0;
+        }
+
+        private static string RcLineText(string line)
+        {
+            int p1 = line.IndexOf('|');
+            if (p1 < 0) return line;
+            int p2 = line.IndexOf('|', p1 + 1);
+            return p2 < 0 ? line : line.Substring(p2 + 1);
+        }
+
+        /// <summary>/api/rc/* 统一入口：state / state.txt / wait / notify。</summary>
+        private string RcRequest(Dictionary<string, string> q)
+        {
+            try
+            {
+                string mode = RcGet(q, "mode", "state");
+
+                if (mode == "notify")
+                {
+                    string url = RcGet(q, "url", "");
+                    _notifyUrl = url;
+                    try
+                    {
+                        string f = Path.Combine(MainWindow.AppDir, "notify-url.txt");
+                        if (string.IsNullOrEmpty(url)) { if (File.Exists(f)) File.Delete(f); }
+                        else File.WriteAllText(f, url, new UTF8Encoding(false));
+                    }
+                    catch { }
+                    Log(string.IsNullOrEmpty(url) ? "远程通知已关闭" : ("远程通知地址：" + url));
+                    return "{\"ok\":true,\"notify\":\"" + Esc(url) + "\"}";
+                }
+
+                if (mode == "state" || mode == "state.txt")
+                {
+                    if (mode.EndsWith(".txt"))
+                    {
+                        int el = _rcRunStart == DateTime.MinValue ? 0 : (int)(DateTime.Now - _rcRunStart).TotalSeconds;
+                        if (el < 0) el = 0;
+                        return RcStateCode() + "|" + (_runner != null ? _runner.ScriptName : "")
+                             + "|" + (_runner != null ? _runner.Rounds : 0) + "/" + (_runner != null ? _runner.TotalRounds : 0)
+                             + "|" + el + "s|seq=" + _rcSeq + "|gold=" + _hud.Gold
+                             + "|ended=" + (_rcEnded ? "1" : "0")
+                             + "|" + (_rcEnded ? _rcEndSummary : _rcLastLine);
+                    }
+                    return RcStateJson();
+                }
+
+                if (mode == "wait" || mode == "log")
+                {
+                    long since;
+                    if (!long.TryParse(RcGet(q, "since", "0"), out since)) since = 0;
+                    int timeout;
+                    if (!int.TryParse(RcGet(q, "timeout", "25"), out timeout)) timeout = 25;
+                    if (timeout < 0) timeout = 0;
+                    if (timeout > 30) timeout = 30;
+
+                    DateTime deadline = DateTime.Now.AddSeconds(timeout);
+                    while (!_rcEnded && _rcSeq <= since && DateTime.Now < deadline)
+                    {
+                        int ms = (int)Math.Max(50, Math.Min(500, (deadline - DateTime.Now).TotalMilliseconds));
+                        try { _rcSignal.Wait(ms); } catch { }
+                        try { _rcSignal.Reset(); } catch { }
+                    }
+
+                    StringBuilder sb = new StringBuilder();
+                    sb.Append("{\"ok\":true,\"seq\":").Append(_rcSeq)
+                      .Append(",\"ended\":").Append(_rcEnded ? "true" : "false")
+                      .Append(",\"endedText\":\"").Append(Esc(_rcEndSummary)).Append("\"")
+                      .Append(",\"lines\":[");
+                    bool first = true;
+                    for (int i = 0; i < _rcLines.Count; i++)
+                    {
+                        if (RcLineSeq(_rcLines[i]) <= since) continue;
+                        if (!first) sb.Append(',');
+                        first = false;
+                        sb.Append('"').Append(Esc(RcLineText(_rcLines[i]))).Append('"');
+                    }
+                    sb.Append("],\"last\":\"").Append(Esc(_rcLastLine)).Append("\"}");
+                    return sb.ToString();
+                }
+
+                return "{\"ok\":false,\"err\":\"unknown mode\"}";
+            }
+            catch (Exception ex) { return "{\"ok\":false,\"err\":\"" + Esc(ex.Message) + "\"}"; }
+        }
+
+        /// <summary>挂机结束（完成/停止/出错）：置标记、唤醒长轮询、推 webhook。</summary>
+        private void RcFinish(string state, string summary)
+        {
+            if (_rcEnded) return;
+            _rcEnded = true;
+            _rcEndSummary = summary;
+            try { _rcSignal.Set(); } catch { }
+            Log("挂机结束：" + summary);
+
+            if (string.IsNullOrEmpty(_notifyUrl)) return;
+            int el = _runner != null ? _runner.ElapsedSeconds : 0;
+            if (el < 0) el = 0;
+            string payload = "{\"event\":\"done\",\"state\":\"" + state + "\",\"task\":\"" + Esc(_runner != null ? _runner.ScriptName : "")
+                + "\",\"rounds\":" + (_runner != null ? _runner.Rounds : 0)
+                + ",\"elapsed\":" + el
+                + ",\"message\":\"" + Esc(summary) + "\"}";
+            string url = _notifyUrl;
+            System.Threading.ThreadPool.QueueUserWorkItem(delegate
+            {
+                try
+                {
+                    System.Net.HttpWebRequest req = (System.Net.HttpWebRequest)System.Net.WebRequest.Create(url);
+                    req.Method = "POST";
+                    req.ContentType = "application/json";
+                    req.ServicePoint.Expect100Continue = false;   // 小设备服务器通常不处理 100-continue
+                    req.Timeout = 5000;
+                    req.ReadWriteTimeout = 5000;
+                    byte[] b = Encoding.UTF8.GetBytes(payload);
+                    req.ContentLength = b.Length;
+                    using (Stream st = req.GetRequestStream()) st.Write(b, 0, b.Length);
+                    using (System.Net.WebResponse resp = req.GetResponse()) { }
+                    Log("结束通知已推送：" + url);
+                }
+                catch (Exception ex) { Log("结束通知推送失败：" + ex.Message); }
+            });
+        }
+
+        private void RcReset()
+        {
+            _rcEnded = false;
+            _rcEndSummary = "";
+            _rcRunStart = DateTime.Now;
+            try { _rcSignal.Set(); } catch { }
         }
 
         public string StatusJson()
@@ -2039,6 +2237,13 @@ namespace HermesLite
             _lastLog = msg;
             _events.Insert(0, DateTime.Now.ToString("HH:mm:ss") + "  " + msg);
             while (_events.Count > 80) _events.RemoveAt(_events.Count - 1);
+
+            _rcSeq++;
+            _rcLastLine = msg;
+            _rcLines.Add(_rcSeq + "|" + DateTime.Now.ToString("HH:mm:ss") + "|" + msg);
+            while (_rcLines.Count > 300) _rcLines.RemoveAt(0);
+            try { _rcSignal.Set(); } catch { }
+
             PushStatus();
         }
 
@@ -2049,6 +2254,21 @@ namespace HermesLite
                 OnUi(delegate { PushStatus(); });
                 return;
             }
+
+            try
+            {
+                ScriptRunner.State cur = _runner != null ? _runner.Current : ScriptRunner.State.Idle;
+                bool wasBusy = _rcPrevState == ScriptRunner.State.Running || _rcPrevState == ScriptRunner.State.Paused;
+                if (wasBusy && !_rcEnded)
+                {
+                    if (cur == ScriptRunner.State.Done) RcFinish("done", "脚本执行完成");
+                    else if (cur == ScriptRunner.State.Error) RcFinish("error", "脚本出错");
+                    else if (cur == ScriptRunner.State.Stopped) RcFinish("stopped", "脚本已停止");
+                }
+                _rcPrevState = cur;
+            }
+            catch { }
+
             Post(StatusJson());
         }
 

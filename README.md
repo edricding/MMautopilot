@@ -120,6 +120,7 @@ src/recorder/   the separate MMRecorder app and its UI
 scripts/        script library, one folder per activity
 templates/      icon and digit templates used for panel reading
 tools/          small debug helpers (api.cmd, template capture)
+docs/           script format + remote control API (Cardputer 等设备)
 lib/            WebView2, Interception and WinDivert binaries
 build.ps1       compiles everything with csc.exe
 ```

@@ -32,6 +32,7 @@ namespace HermesLite
         public Func<string> PlainProvider;
         public Func<string, string, string> CommandHandler;
         public Func<byte[]> PreviewProvider;   // /api/preview：绑定窗口截图（PNG）
+        public Func<Dictionary<string, string>, string> RcHandler;   // /api/rc/*：精简远程控制
         public Action<string> Logged;
 
         public string SeedToken;
@@ -191,6 +192,26 @@ namespace HermesLite
                     {
                         body = StatusProvider != null ? StatusProvider() : "{\"ok\":false}";
                     }
+                    else if (target.StartsWith("/api/rc/"))
+                    {
+                        string token = Get(qs, "k");
+                        if (!string.IsNullOrEmpty(Token) && token != Token)
+                        {
+                            status = "401 Unauthorized";
+                            body = "{\"ok\":false,\"err\":\"bad token\"}";
+                        }
+                        else if (RcHandler == null)
+                        {
+                            body = "{\"ok\":false,\"err\":\"no handler\"}";
+                        }
+                        else
+                        {
+                            Dictionary<string, string> rc = new Dictionary<string, string>(qs);
+                            rc["mode"] = target.Substring(8);       // state / wait / state.txt / notify
+                            if (rc["mode"].EndsWith(".txt")) ctype = "text/plain; charset=utf-8";
+                            body = RcHandler(rc);
+                        }
+                    }
                     else if (target == "/api/cmd")
                     {
                         string token = Get(qs, "k");
@@ -246,6 +267,10 @@ namespace HermesLite
             return "HERMES AUTOPILOT LOCAL API\n"
                  + "GET /status                       - plain text status\n"
                  + "GET /api/status                   - json status\n"
+                  + "GET /api/rc/state?k=T             - compact json status (cardputer)\n"
+                  + "GET /api/rc/state.txt?k=T         - one-line plain status\n"
+                  + "GET /api/rc/wait?k=T&since=N&timeout=25 - long-poll new logs\n"
+                  + "GET /api/rc/notify?k=T&url=URL    - set done-webhook (empty=off)\n"
                  + "GET /api/cmd?c=start&task=ID&k=T  - start task\n"
                  + "GET /api/cmd?c=stop&k=T           - stop task\n"
                  + "GET /api/cmd?c=pause&k=T          - pause\n"
