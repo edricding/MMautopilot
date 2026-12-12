@@ -536,6 +536,13 @@ searchInput.addEventListener('input', renderScripts);
 $('btn-import').addEventListener('click', () => postLoading('rescan'));
 
 runBtn.addEventListener('click', () => {
+  const engine = S.engine || {};
+  const running = engine.state === 'running' || engine.state === 'paused';
+  if (running) {
+    post('stop');
+    toast('已请求停止');
+    return;
+  }
   if (!S.ready) { toast('请先在「窗口接入」完成校验'); return; }
   if (selectedScripts.length === 0) { toast('请先选择脚本'); return; }
   const loops = PLAN.infinite ? 9999 : PLAN.loops;
@@ -689,7 +696,11 @@ function updateRunButtons() {
     el.startBtn.textContent = running ? '停止挂机' : '开始挂机';
     el.startBtn.classList.toggle('is-stop', running);
   }
-  if (runBtn) runBtn.disabled = !S.ready || running || selectedScripts.length === 0;
+  if (runBtn) {
+    runBtn.disabled = running ? false : (!S.ready || selectedScripts.length === 0);
+    runBtn.textContent = running ? '停止挂机' : '开始挂机';
+    runBtn.classList.toggle('is-stop', running);
+  }
 }
 setInterval(updateRunButtons, 700);
 
