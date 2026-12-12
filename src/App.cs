@@ -437,6 +437,12 @@ namespace HermesLite
         private double _loginScore;
         private string _lastLog = "就绪";
         private List<ScriptInfo> _scripts = new List<ScriptInfo>();
+        private List<string> _queue = new List<string>();
+        private int _queuePos = -1;
+        private int _qLoops = 0, _qGap = -1, _qRetry = -1;
+        private string _qOrder = "seq";
+        private bool _queueStopped;
+        private DispatcherTimer _queueTimer;
         private HudInfo _hud = new HudInfo();
         private DateTime _hudAt = DateTime.MinValue;
         private long _scriptSig = -1;
@@ -457,7 +463,7 @@ namespace HermesLite
             _runner = new ScriptRunner();
             _runner.Logged += delegate(string m) { Log(m); };
             _runner.Asked += delegate(AskRequest req) { OnUi(delegate { PushAsk(req); }); };
-            _runner.Changed += delegate { OnUi(delegate { PushStatus(); }); };
+            _runner.Changed += delegate { OnUi(delegate { PushStatus(); MaybeAdvanceQueue(); }); };
             _engine = new AutopilotEngine(_win.Dispatcher);
             _engine.Changed += delegate(EngineStatus s) { PushStatus(); };
             _engine.Logged += delegate(string m) { Log(m); };
@@ -521,11 +527,15 @@ namespace HermesLite
                     case "locate": Locate(); break;
                     case "top": ToggleTopmost(); break;
                     case "start": StartEngine(arg); break;
+                    case "queue": StartEngine("queue:" + arg); break;
                     case "pause": PauseScript(); break;
                     case "resume": PauseScript(); break;
                     case "stop": StopScript(); break;
                     case "askok": { int ix = 0; int.TryParse(arg, out ix); _runner.AnswerAsk(ix); break; }
                     case "askcancel": _runner.CancelAsk(); break;
+                    case "eval": InjectJs(arg); break;
+                    case "evalr": EvalLogged(arg); break;
+                    case "jserr": Log("JS 错误：" + arg); break;
                     case "status": PushStatus(); break;
                     case "import": ImportScripts(); break;
                     case "folder": ScriptStore.OpenFolder(); Log("已打开脚本库文件夹"); break;
@@ -1199,6 +1209,18 @@ namespace HermesLite
         }
 
         /// <summary>在主线程执行一段 JS（用于切换小窗/大窗视图）。</summary>
+        /// <summary>执行 JS 并把返回结果写进日志（调试用）。</summary>
+        private async void EvalLogged(string js)
+        {
+            try
+            {
+                if (_core == null) { Log("evalr: core null"); return; }
+                string r = await _core.ExecuteScriptAsync(js);
+                Log("evalr: " + (r == null ? "null" : r.Length > 300 ? r.Substring(0, 300) : r));
+            }
+            catch (Exception ex) { Log("evalr fail: " + ex.Message); }
+        }
+
         private void InjectJs(string script)
         {
             try
@@ -1422,7 +1444,81 @@ namespace HermesLite
             if (_bound == null) { Log("请先绑定游戏窗口"); return; }
             if (!_verified) { Log("请先点「校验」完成校验，再启动脚本"); return; }
 
-            // 按 id 找脚本文件
+            // queue:<id1;id2;...>|loops|gap|retry|order
+            if (!string.IsNullOrEmpty(id) && id.StartsWith("queue:", StringComparison.Ordinal))
+            {
+                StartQueue(id.Substring(6));
+                return;
+            }
+
+            // 旧格式：id|loops|gap|retry  （先拆参数，再按 id 找脚本）
+            int ovLoops = 0, ovGap = -1, ovRetry = -1;
+            if (!string.IsNullOrEmpty(id) && id.IndexOf('|') >= 0)
+            {
+                string[] parts = id.Split('|');
+                id = parts[0];
+                if (parts.Length > 1) int.TryParse(parts[1], out ovLoops);
+                if (parts.Length > 2) int.TryParse(parts[2], out ovGap);
+                if (parts.Length > 3) int.TryParse(parts[3], out ovRetry);
+            }
+
+            _queue.Clear();
+            _queuePos = -1;
+            _queueStopped = false;
+            StartScript(id, ovLoops, ovGap, ovRetry);
+        }
+
+        /// <summary>按「执行方案」启动一串脚本：顺序或随机，逐个跑完再换下一个。</summary>
+        private void StartQueue(string payload)
+        {
+            try
+            {
+                string idsPart = payload;
+                int loops = 0, gap = -1, retry = -1, pos = payload.LastIndexOf('|');
+                string order = "seq";
+                string[] seg = payload.Split('|');
+                if (seg.Length >= 5)
+                {
+                    idsPart = seg[0];
+                    int.TryParse(seg[1], out loops);
+                    int.TryParse(seg[2], out gap);
+                    int.TryParse(seg[3], out retry);
+                    order = seg[4];
+                }
+
+                var ids = new List<string>();
+                foreach (string one in idsPart.Split(';'))
+                {
+                    string t = one.Trim();
+                    if (t.Length > 0) ids.Add(t);
+                }
+                if (ids.Count == 0) { Log("执行队列为空"); return; }
+
+                if (string.Equals(order, "rand", StringComparison.OrdinalIgnoreCase))
+                {
+                    var rnd = new Random(Environment.TickCount);
+                    for (int i = ids.Count - 1; i > 0; i--)
+                    {
+                        int j = rnd.Next(i + 1);
+                        string tmp = ids[i]; ids[i] = ids[j]; ids[j] = tmp;
+                    }
+                }
+
+                _queue = ids;
+                _queuePos = 0;
+                _qLoops = loops; _qGap = gap; _qRetry = retry; _qOrder = order;
+                _queueStopped = false;
+
+                Log("执行队列启动：" + _queue.Count + " 个脚本（" + (_qOrder == "rand" ? "随机" : "顺序") + "），循环 "
+                    + (_qLoops > 0 ? _qLoops.ToString() : "脚本默认") + " 次");
+                StartScript(_queue[_queuePos], _qLoops, _qGap, _qRetry);
+            }
+            catch (Exception ex) { Log("启动队列失败：" + ex.Message); }
+        }
+
+        /// <summary>启动单个脚本（内部方法，队列复用）。</summary>
+        private void StartScript(string id, int ovLoops, int ovGap, int ovRetry)
+        {
             string file = null;
             var list = ScriptStore.Load();
             for (int i = 0; i < list.Count; i++)
@@ -1432,22 +1528,10 @@ namespace HermesLite
                 { file = list[i].File; break; }
             }
             if (file == null && !string.IsNullOrEmpty(id) && id.EndsWith(".mmap") && File.Exists(id)) file = id;
-            if (file == null && list.Count > 0) file = list[0].File;   // 没指定就用第一个
+            if (file == null && list.Count > 0) file = list[0].File;
             if (file == null) { Log("没有可用脚本（scripts 目录为空）"); return; }
-            // 相对路径要按 scripts 目录解析（不然会按进程工作目录找）
             if (!Path.IsPathRooted(file)) file = Path.Combine(ScriptStore.Dir, file);
             if (!File.Exists(file)) { Log("脚本文件不存在：" + file); return; }
-
-            // 支持 "id|loops|gapSec" 覆盖循环参数
-            int ovLoops = 0, ovGap = -1, ovRetry = -1;
-            if (!string.IsNullOrEmpty(id) && id.IndexOf('|') >= 0)
-            {
-                string[] parts0 = id.Split('|');
-                id = parts0[0];
-                if (parts0.Length > 1) int.TryParse(parts0[1], out ovLoops);
-                if (parts0.Length > 2) int.TryParse(parts0[2], out ovGap);
-                if (parts0.Length > 3) int.TryParse(parts0[3], out ovRetry);
-            }
 
             Dictionary<string, object> script = null;
             try
@@ -1459,7 +1543,6 @@ namespace HermesLite
             catch (Exception ex) { Log("脚本解析失败：" + ex.Message); return; }
             if (script == null) { Log("脚本内容为空"); return; }
 
-            // 应用界面上的循环参数覆盖
             try
             {
                 if (ovLoops > 0 || ovGap >= 0 || ovRetry >= 0)
@@ -1477,13 +1560,60 @@ namespace HermesLite
             catch { }
 
             if (_runner.Start(script, _bound.Handle, _bound.Width, _bound.Height))
-                Log("启动脚本：" + _runner.ScriptName + "（" + Path.GetFileName(file) + "）");
+                Log("启动脚本：" + _runner.ScriptName + "（" + Path.GetFileName(file) + "）"
+                    + (_queue.Count > 0 ? "  [" + (_queuePos + 1) + "/" + _queue.Count + "]" : ""));
             else
                 Log("脚本已在运行中");
         }
 
+        /// <summary>一个脚本结束后，按队列继续下一个。</summary>
+        private void MaybeAdvanceQueue()
+        {
+            try
+            {
+                if (_queue.Count == 0 || _queuePos < 0) return;
+                if (_runner == null) return;
+                ScriptRunner.State st = _runner.Current;
+                if (st != ScriptRunner.State.Done && st != ScriptRunner.State.Error && st != ScriptRunner.State.Stopped) return;
+
+                if (_queueStopped) { _queue.Clear(); _queuePos = -1; return; }
+
+                int next = _queuePos + 1;
+                if (next >= _queue.Count)
+                {
+                    Log("执行队列完成，共 " + _queue.Count + " 个脚本");
+                    _queue.Clear(); _queuePos = -1;
+                    return;
+                }
+
+                _queuePos = next;
+                int gapSec = _qGap > 0 ? _qGap : 0;
+                if (gapSec > 0)
+                {
+                    Log("等待 " + gapSec + " 秒后执行下一个脚本");
+                    if (_queueTimer != null) { try { _queueTimer.Stop(); } catch { } }
+                    _queueTimer = new DispatcherTimer();
+                    _queueTimer.Interval = TimeSpan.FromSeconds(gapSec);
+                    _queueTimer.Tick += delegate
+                    {
+                        try { _queueTimer.Stop(); } catch { }
+                        if (_queueStopped || _queue.Count == 0) return;
+                        StartScript(_queue[_queuePos], _qLoops, _qGap, _qRetry);
+                    };
+                    _queueTimer.Start();
+                }
+                else
+                {
+                    StartScript(_queue[_queuePos], _qLoops, _qGap, _qRetry);
+                }
+            }
+            catch (Exception ex) { Log("队列推进失败：" + ex.Message); }
+        }
+
         private void StopScript()
         {
+            _queueStopped = true;
+            try { if (_queueTimer != null) _queueTimer.Stop(); } catch { }
             if (_runner != null) _runner.Stop();
             _engine.Stop();
         }
@@ -1521,7 +1651,10 @@ namespace HermesLite
             {
                 switch (c)
                 {
+                    case "evalr": EvalLogged(arg); break;
+                    case "eval": InjectJs(arg); break;
                     case "start": StartEngine(arg); break;
+                    case "queue": StartEngine("queue:" + arg); break;
                     case "stop": StopScript(); break;
                     case "pause": PauseScript(); break;
                     case "resume": PauseScript(); break;

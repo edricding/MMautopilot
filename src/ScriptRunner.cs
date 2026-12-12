@@ -162,11 +162,15 @@ namespace HermesLite
 
                 int times = 1;
                 int intervalSec = 0;
+                int retry = 0;
                 if (loopCfg != null)
                 {
                     times = (int)Num(loopCfg, "times", 1);
                     intervalSec = (int)Num(loopCfg, "intervalSec", 0);
+                    retry = (int)Num(loopCfg, "retry", 0);
                     if (times <= 0) times = 1;
+                    if (retry < 0) retry = 0;
+                    if (retry > 10) retry = 10;
                 }
 
                 Emit("脚本开始：" + _scriptName);
@@ -181,7 +185,29 @@ namespace HermesLite
                     Raise();
                     Emit("第 " + round + "/" + times + " 轮");
 
-                    ExecSteps(steps, 0);
+                    // 失败重试：本轮抛异常时重跑，最多 retry 次
+                    int tries = 0;
+                    while (true)
+                    {
+                        try
+                        {
+                            ExecSteps(steps, 0);
+                            break;
+                        }
+                        catch (Exception ex)
+                        {
+                            if (_stop) break;
+                            if (tries < retry)
+                            {
+                                tries++;
+                                Emit("本轮出错，重试 " + tries + "/" + retry + "：" + ex.Message);
+                                Sleep(800);
+                                if (_stop) break;
+                                continue;
+                            }
+                            throw;
+                        }
+                    }
                     if (_stop) break;
 
                     if (intervalSec > 0 && round < times)

@@ -1,6 +1,8 @@
+window.addEventListener("error", function (e) { try { __errHook(e.message + " @ " + (e.filename || "") + ":" + (e.lineno || 0)); } catch (x) {} });
 /* 玛奇M Autopilot — UI 逻辑 */
 const webview = window.chrome && window.chrome.webview;
 const post = (m) => { try { webview.postMessage(m); } catch (e) { } };
+function __errHook(msg) { try { post('jserr:' + String(msg).slice(0, 180)); } catch (e) {} }
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -128,11 +130,9 @@ function renderEngine() {
   const map = { idle: ['空闲', ''], running: ['挂机中', 'tag-violet'], paused: ['已暂停', 'tag-amber'], done: ['已完成', 'tag-green'], completed: ['已完成', 'tag-green'], stopped: ['已停止', 'tag-amber'], error: ['异常', 'tag-red'] };
   const running = e.state === 'running';
   const paused = e.state === 'paused';
-  el.engineState.textContent = running ? '运行中' : (paused ? '暂停中' : '未启动');
-  el.engineState.className = 'tag' + (running ? ' tag-live' : (paused ? ' tag-warn' : ''));
-  el.enginePct.textContent = (e.progress || 0) + '%';
-  el.engineBar.style.width = (e.progress || 0) + '%';
-  el.engineBar.style.background = e.state === 'completed' ? 'var(--green)' : 'var(--violet)';
+  const done = e.state === 'done';
+  el.engineState.textContent = running ? '运行中' : (paused ? '暂停中' : (done ? '已完成' : '未启动'));
+  el.engineState.className = 'tag' + (running ? ' tag-live' : (paused ? ' tag-warn' : (done ? ' tag-green' : '')));
   const secs = e.elapsed || 0;
   const mm = Math.floor(secs / 60), ss = ('0' + (secs % 60)).slice(-2);
   el.engineMeta.textContent = '第 ' + (e.rounds || 0) + ' 轮 · ' + ('0' + mm).slice(-2) + ':' + ss;
@@ -212,15 +212,15 @@ function renderAccount() {
     not_login: ['未登录', 'tag-red', '未检测到登录画面']
   };
   const m = map[S.login] || map.unknown;
-  el.loginTag.textContent = m[0];
-  el.loginTag.className = 'tag ' + m[1];
-  el.loginTitle.textContent = m[2];
-  el.loginScore.textContent = S.login === 'unknown' ? '--' : Math.round(S.score * 100);
-  el.loginBar.style.width = (S.login === 'unknown' ? 0 : Math.max(0, Math.min(1, S.score)) * 100) + '%';
-  el.loginBar.style.background = S.login === 'in_game' ? 'var(--green)'
+  if (el.loginTag) { el.loginTag.textContent = m[0]; el.loginTag.className = 'tag ' + m[1]; }
+  if (el.loginTitle) el.loginTitle.textContent = m[2];
+  if (el.loginScore) el.loginScore.textContent = S.login === 'unknown' ? '--' : Math.round(S.score * 100);
+  if (el.loginBar) el.loginBar.style.width = (S.login === 'unknown' ? 0 : Math.max(0, Math.min(1, S.score)) * 100) + '%';
+  if (el.loginBar) el.loginBar.style.background = S.login === 'in_game' ? 'var(--green)'
     : S.login === 'unstable' ? 'var(--amber)' : S.login === 'not_login' ? 'var(--red)' : 'var(--violet)';
   const has = !!S.bound;
-  el.calBtn.disabled = !has; el.detBtn.disabled = !has;
+  if (el.calBtn) el.calBtn.disabled = !has;
+  if (el.detBtn) el.detBtn.disabled = !has;
 }
 
 function renderHead() {
@@ -278,7 +278,7 @@ function onStatus(d) {
   renderList(); renderTarget(); renderAccount(); renderHead(); renderStatusbar(); renderApi(); renderEngine();
   try { renderConsole(); renderDockLog(); } catch (e) {}
   if (typeof setDockMode === 'function') setDockMode(S.dock);
-  try { document.title = 'MM-' + (S.dock ? 'DOCK' : 'APP') + '-' + DOCK.on; } catch(e) { document.title = 'MM-ERR-' + e.message; }
+  try { document.title = 'MM-' + (S.dock ? 'DOCK' : 'APP') + '-' + ((S.engine||{}).state || 'none') + '-' + ((S.engine||{}).rounds || 0); } catch(e) { document.title = 'MM-ERR'; }
   if (typeof renderDock === 'function') renderDock();
 }
 
@@ -534,8 +534,9 @@ $('btn-import').addEventListener('click', () => postLoading('rescan'));
 runBtn.addEventListener('click', () => {
   if (!S.ready) { toast('请先在「窗口接入」完成校验'); return; }
   if (selectedScripts.length === 0) { toast('请先选择脚本'); return; }
-  post('start:' + selectedScripts[0]);
-  toast('已启动 · ' + selectedScripts[0]);
+  const loops = PLAN.infinite ? 9999 : PLAN.loops;
+  post('queue:' + selectedScripts.join(';') + '|' + loops + '|' + PLAN.gap + '|' + PLAN.retry + '|' + PLAN.order);
+  toast('已启动 · ' + selectedScripts.length + ' 个脚本');
 });
 
 /* ================= 运行分析 ================= */
@@ -589,9 +590,9 @@ function toast(msg) {
 const bootAt = Date.now();
 setInterval(() => {
   const d = new Date(), p = (n) => String(n).padStart(2, '0');
-  el.clock.textContent = p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+  if (el.clock) el.clock.textContent = p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
   const sec = Math.floor((Date.now() - bootAt) / 1000);
-  el.sbUptime.textContent = p(Math.floor(sec / 3600)) + ':' + p(Math.floor(sec / 60) % 60) + ':' + p(sec % 60);
+  if (el.sbUptime) el.sbUptime.textContent = p(Math.floor(sec / 3600)) + ':' + p(Math.floor(sec / 60) % 60) + ':' + p(sec % 60);
 }, 1000);
 
 renderScripts();
