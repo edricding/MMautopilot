@@ -135,7 +135,10 @@ function renderEngine() {
   el.engineState.className = 'tag' + (running ? ' tag-live' : (paused ? ' tag-warn' : (done ? ' tag-green' : '')));
   const secs = e.elapsed || 0;
   const mm = Math.floor(secs / 60), ss = ('0' + (secs % 60)).slice(-2);
-  el.engineMeta.textContent = '第 ' + (e.rounds || 0) + ' 轮 · ' + ('0' + mm).slice(-2) + ':' + ss;
+  const rounds = e.rounds || 0;
+  const total = e.total || 0;
+  const roundText = total > 0 ? '第 ' + rounds + ' / 共 ' + total + ' 轮' : '第 ' + rounds + ' 轮';
+  el.engineMeta.textContent = roundText + ' · ' + ('0' + mm).slice(-2) + ':' + ss;
 }
 
 function renderList() {
@@ -469,7 +472,7 @@ document.querySelectorAll('.stepper').forEach(st => {
       const key = st.dataset.key, dir = parseInt(b.dataset.step, 10);
       const lim = { loops: [1, 99], gap: [0, 600], retry: [0, 10] }[key];
       PLAN[key] = Math.min(lim[1], Math.max(lim[0], PLAN[key] + dir));
-      $('v-' + key).textContent = PLAN[key];
+      syncPlanInputs();
       renderQueue();
     });
   });
@@ -482,7 +485,7 @@ $('btn-infinite').addEventListener('click', () => {
   btn.classList.toggle('is-on', PLAN.infinite);
   const st = document.querySelector('.stepper[data-key="loops"]');
   if (st) st.classList.toggle('is-off', PLAN.infinite);
-  $('v-loops').textContent = PLAN.infinite ? '∞' : PLAN.loops;
+  syncPlanInputs();
   renderQueue();
 });
 
@@ -877,12 +880,21 @@ function pushLogEvents(evs) {
   if (Object.keys(LOGBUF.seen).length > 400) LOGBUF.seen = {};
 }
 
+/** 运行日志倒序：按行首 HH:mm:ss 从新到旧排序 */
+function sortLogDesc(lines) {
+  if (!lines || lines.length < 2) return lines || [];
+  return lines.slice().sort(function (a, b) {
+    const ta = String(a).slice(0, 8), tb = String(b).slice(0, 8);
+    return tb.localeCompare(ta);
+  });
+}
+
 function renderConsole() { try { renderLogPanel(); } catch (e) {} }
 function renderDockLog() {
   const box = $('dock-log');
   if (!box) return;
   pushLogEvents(S.events);
-  box.innerHTML = LOGBUF.lines.map(function (ev) {
+  box.innerHTML = sortLogDesc(LOGBUF.lines).map(function (ev) {
     const p = parseEvent(ev);
     return '<div><span class="t">' + esc(p.t) + '</span>' + esc(p.m) + '</div>';
   }).join('');
@@ -1124,3 +1136,40 @@ function initAsk() {
 }
 initAsk();
 
+/* ================= 执行方案：输入框与步进按钮双向绑定 ================= */
+const PLAN_LIMITS = { loops: [1, 99], gap: [0, 600], retry: [0, 10] };
+
+function syncPlanInputs() {
+  ['loops', 'gap', 'retry'].forEach(function (key) {
+    const box = document.getElementById('v-' + key);
+    if (!box) return;
+    if (key === 'loops' && PLAN.infinite) { box.value = '∞'; box.readOnly = true; }
+    else { box.readOnly = false; box.value = String(PLAN[key]); }
+  });
+}
+
+['loops', 'gap', 'retry'].forEach(function (key) {
+  const box = document.getElementById('v-' + key);
+  if (!box) return;
+  const lim = PLAN_LIMITS[key];
+  function commit() {
+    if (key === 'loops' && PLAN.infinite) return;
+    let v = parseInt(String(box.value).replace(/[^0-9]/g, ''), 10);
+    if (isNaN(v)) v = PLAN[key];
+    v = Math.min(lim[1], Math.max(lim[0], v));
+    PLAN[key] = v;
+    box.value = String(v);
+    renderQueue();
+  }
+  box.addEventListener('input', function () {
+    const raw = parseInt(String(box.value).replace(/[^0-9]/g, ''), 10);
+    if (isNaN(raw)) return;
+    PLAN[key] = Math.min(lim[1], Math.max(lim[0], raw));
+    renderQueue();
+  });
+  box.addEventListener('blur', commit);
+  box.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter') { ev.preventDefault(); commit(); box.blur(); }
+  });
+});
+syncPlanInputs();

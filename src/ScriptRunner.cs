@@ -43,6 +43,8 @@ namespace HermesLite
         private int _rounds;
         private int _progress;
         private DateTime _startedAt;
+        private DateTime? _finishedAt;
+        private int _totalRounds;
         private Thread _thread;
         private readonly ManualResetEvent _pauseGate = new ManualResetEvent(true);
         private volatile bool _stop;
@@ -57,6 +59,20 @@ namespace HermesLite
         public int Rounds { get { return _rounds; } }
         public int Progress { get { return _progress; } }
         public DateTime StartedAt { get { return _startedAt; } }
+
+        /// <summary>本次脚本配置的总轮数（loop.times）。</summary>
+        public int TotalRounds { get { return _totalRounds; } }
+
+        /// <summary>已运行秒数；脚本结束后冻结在结束时刻，不再增长。</summary>
+        public int ElapsedSeconds
+        {
+            get
+            {
+                DateTime end = _finishedAt.HasValue ? _finishedAt.Value : DateTime.Now;
+                double sec = (end - _startedAt).TotalSeconds;
+                return sec < 0 ? 0 : (int)sec;
+            }
+        }
         public bool IsAlive { get { return _thread != null && _thread.IsAlive; } }
 
         private void Emit(string msg)
@@ -144,6 +160,8 @@ namespace HermesLite
             _stop = false;
             _pauseGate.Set();
             _startedAt = DateTime.Now;
+            _finishedAt = null;
+            _totalRounds = 0;
             _state = State.Running;
             Raise();
 
@@ -173,6 +191,7 @@ namespace HermesLite
                     if (retry > 10) retry = 10;
                 }
 
+                _totalRounds = times;
                 Emit("脚本开始：" + _scriptName);
                 for (int round = 1; round <= times; round++)
                 {
@@ -220,11 +239,13 @@ namespace HermesLite
                 if (_stop)
                 {
                     _state = State.Stopped;
+                    _finishedAt = DateTime.Now;
                     Emit("脚本已停止");
                 }
                 else
                 {
                     _state = State.Done;
+                    _finishedAt = DateTime.Now;
                     _progress = 100;
                     Emit("脚本执行完成");
                 }
@@ -233,6 +254,7 @@ namespace HermesLite
             catch (Exception ex)
             {
                 _state = State.Error;
+                _finishedAt = DateTime.Now;
                 Emit("脚本出错：" + ex.Message);
                 Raise();
             }

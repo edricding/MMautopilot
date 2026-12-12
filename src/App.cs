@@ -1743,8 +1743,9 @@ namespace HermesLite
                   .Append("\",\"task\":\"").Append(Esc(_runner.ScriptName))
                   .Append("\",\"progress\":").Append(_runner.Progress)
                   .Append(",\"rounds\":").Append(_runner.Rounds)
+                  .Append(",\"total\":").Append(_runner.TotalRounds)
                   .Append(",\"kills\":0")
-                  .Append(",\"elapsed\":").Append((int)(DateTime.Now - _runner.StartedAt).TotalSeconds)
+                  .Append(",\"elapsed\":").Append(_runner.ElapsedSeconds)
                   .Append(",\"message\":\"").Append(Esc(_runner.Message)).Append("\"")
                   .Append("}");
             }

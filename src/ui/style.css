@@ -1240,3 +1240,18 @@ body.is-dock .dock-actions { grid-template-columns: 1fr !important; }
 
 /* 文件夹行的 hover 背景圆角与卡片一致 */
 .scripts-card .tree-folder { border-radius: 10px; }
+/* --- stepper input --- */
+.stepper-input {
+  width: 44px; height: 24px;
+  border: 0; background: transparent;
+  text-align: center;
+  font-size: 13px; font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  outline: none;
+  border-radius: 6px;
+  transition: background .15s ease, box-shadow .15s ease;
+}
+.stepper-input:hover { background: var(--line-soft); }
+.stepper-input:focus { background: #fff; box-shadow: 0 0 0 2px var(--violet-line); }
+.stepper-input[readonly] { color: var(--violet-deep); }
