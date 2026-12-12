@@ -17,28 +17,30 @@
 
 ## English
 
-MMAutopilot runs the boring parts of a Mabinogi Mobile session for you: opening the skill panel, walking to a gatherable, and waiting out timers. It works by looking at the screen, not by touching the network.
+MMAutopilot handles the repetitive parts of a Mabinogi Mobile session: opening the skill panel, walking to a gatherable, waiting out timers. It works from the screen: no packet sniffing involved.
 
-You bind the game window once, hit verify, and the app reads your gold, silver, and dungeon entry counts from the currency panel. From there, a script library does the clicking. The library is a plain folder tree on disk, so grouping scripts is the same as grouping files in Explorer.
+You bind the game window once and run a verification pass. The app opens the currency panel, reads your gold, silver, and dungeon entry counts, then closes it. After that, a script library does the clicking. The library is a folder tree on disk, so grouping scripts works the way grouping files works in Explorer.
 
-### What's inside
+### What it does
 
-- **Window binding** — pick the game window from a list, or let it find `UnityWndClass` for you.
-- **Panel reading** — finds the three currency icons with template matching, then reads values with a self-trained digit font. Gold is cross-checked between two readers so a half-read number never reaches the screen.
-- **Script library** — `.mmap` files in `scripts/`, folders become collapsible nodes. One script per variant (one tree type, one route) beats a wall of dropdowns.
-- **Folder grouping** — `scripts/伐木/雷擊樹.mmap` shows up as 伐木 → 雷擊樹 in the list.
-- **Script recorder (MMRecorder)** — a separate small app. Press F9, play the game normally, press F10, fill in the metadata, save. It turns your clicks, drags, wheel scrolls and key presses into a replayable script with the original timing.
-- **Docked mini window** — the main window can shrink into a 320 px strip that sticks to the left side of the game and follows it around, so the game stays visible while you pick scripts.
-- **Log panel** — every action the app takes is printed with a timestamp. Open it from the status bar when something looks wrong.
-- **HTTP control** — the app serves a small local API on `127.0.0.1:8737` (token-protected) so you can drive it from another window or a script.
+| Feature | Detail |
+| --- | --- |
+| Window binding | Pick the game window from a list, or let the app find `UnityWndClass` on its own. |
+| Panel reading | Template matching locates the three currency icons. Values come from a self-trained digit font. Gold is read twice by different methods and only accepted when both agree. |
+| Script library | `.mmap` files under `scripts/`. Subfolders become collapsible nodes in the UI. |
+| Folder grouping | `scripts/伐木/雷擊樹.mmap` shows up as 伐木 → 雷擊樹. |
+| Script recorder | A separate small app, MMRecorder. Press F9, play normally, press F10, fill in a few fields, save. Your clicks, drags, wheel scrolls, and key presses become a replayable script with the original timing. |
+| Docked mini window | The main window can shrink to a 320 px strip that sticks to the left side of the game and follows it around, so the game stays visible while you pick scripts. |
+| Log panel | Every action is printed with a timestamp. Open it from the status bar when something looks off. |
+| HTTP control | The app serves a token-protected local API on `127.0.0.1:8737`, so another window or a script can drive it. |
 
 ### Requirements
 
 - Windows 10 or 11, 64-bit
-- .NET Framework 4.8 (ships with Windows 10 1903+ and Windows 11)
-- WebView2 Runtime (already on most Windows installs, otherwise grab it from Microsoft)
-- The game running **windowed**, not full-screen exclusive
-- The Interception driver, only if you want driver-level mouse input that survives losing focus
+- .NET Framework 4.8 (included with Windows 10 1903 and later, and with Windows 11)
+- WebView2 Runtime (most Windows installs have it; otherwise get it from Microsoft)
+- The game running windowed, not in exclusive full screen
+- The Interception driver, only if you want driver-level mouse input that keeps working when the game loses focus
 
 ### Build and run
 
@@ -48,33 +50,33 @@ cd MMAutopilot
 build.ps1
 ```
 
-`build.ps1` calls the `csc.exe` that's already in Windows. No Visual Studio, no MSBuild, no NuGet restore. It writes both `bin\MMAutopilot.exe` and `bin\MMRecorder.exe`, then sanity-checks that every `.mmap` file made it into `bin\scripts`.
+`build.ps1` calls the `csc.exe` that ships with Windows. No Visual Studio, no MSBuild, no NuGet restore. It builds `bin\MMAutopilot.exe` and `bin\MMRecorder.exe`, then checks that every `.mmap` file reached `bin\scripts`.
 
 ```bat
 run.cmd
 ```
 
-Or launch `bin\MMAutopilot.exe` directly. The app stays above other windows, so the game can sit next to it.
+You can also launch `bin\MMAutopilot.exe` directly. The window stays on top by default, so the game fits next to it.
 
 ### First run
 
-1. Open the game, log in, sit on the main screen.
-2. In the app: **窗口接入** → scan → pick the game window → **绑定此窗口**.
+1. Open the game, log in, and stay on the main screen.
+2. In the app: **窗口接入** → scan → select the game window → **绑定此窗口**.
 3. Click **校验**. The app opens the currency panel, reads it, closes it, and shows your gold, silver, and tribute counts.
-4. Go to **脚本库**, expand a folder, tick a script, set loops and interval, then hit **开始挂机**.
+4. Go to **脚本库**, expand a folder, tick a script, set loops and interval, then click **开始挂机**.
 
-If verification fails, the app says so and leaves the game untouched. It won't keep clicking while blind.
+If verification fails, the app says so and leaves the game alone. It will not keep clicking blind.
 
 ### Recording your own script
 
-Recordings are usually faster than writing coordinates by hand.
+Recording is usually faster than writing coordinates by hand.
 
 1. Open **MMRecorder.exe**.
-2. Press **F9**, then play the game the way you want it replayed.
+2. Press **F9**, then play the way you want it replayed.
 3. Press **F10**.
-4. Click **保存脚本**, fill in name, type, author, description, and pick a folder. Save into the app's `scripts` folder if you want it in the library right away.
+4. Click **保存脚本**, fill in name, type, author, and description, pick a folder, and save. Save into the app's `scripts` folder if you want it in the library right away.
 
-The recorder captures mouse moves, clicks, drags, wheel scrolls and keystrokes with millisecond timing, and converts the screen coordinates into coordinates relative to the game window, so a replay still lines up after you move the window.
+The recorder captures mouse moves, clicks, drags, wheel scrolls, and keystrokes with millisecond timing. Screen coordinates are converted into coordinates relative to the game window, so a replay still lines up after you move the window.
 
 ### Script format
 
@@ -96,18 +98,18 @@ A `.mmap` file is JSON:
 }
 ```
 
-| Step | Does |
+| Step | Action |
 | --- | --- |
 | `tap` | Click at game-window coordinates |
 | `swipe` | Drag from one point to another |
 | `scroll` | Hover a point, spin the wheel |
 | `key` | Send a single key to the game window |
-| `wait` | Sleep for N ms |
-| `ask` | Show a dropdown, wait for the user, stop everything if they cancel |
+| `wait` | Sleep for N milliseconds |
+| `ask` | Show a dropdown and wait; cancelling stops the whole script |
 | `loop` | Repeat a nested step list |
 | `detect` / `branch` | Template check, then take one of two paths |
 
-Coordinates are relative to the game window's client area, so they survive moving the window but not changing its size.
+Coordinates are relative to the game window's client area, so moving the window does not break them. Resizing the window does.
 
 ### Repository layout
 
@@ -122,12 +124,15 @@ lib/            WebView2, Interception and WinDivert binaries
 build.ps1       compiles everything with csc.exe
 ```
 
-### Things worth knowing
+### Notes
 
-- Reading the currency panel is OCR and template matching. It is reliable at the game's default window size and gets shaky if you scale the UI heavily.
-- Packet capture was the first approach and it dead-ended: the interesting server frames are encrypted with a per-session key. The code is still in `tools/` for anyone curious.
-- Scripts are just files. Rename them, move them between folders, edit them in a text editor. The app reloads on directory change.
-- This is a personal project for one game and one account. Expect rough edges, and check the game's terms of service before using it for long stretches.
+Panel reading depends on OCR and template matching. It works well at the game's default window size and gets unreliable once you scale the UI far from default.
+
+Packet capture was the first approach and it went nowhere. The server frames that carry names, currency, and damage are encrypted with a per-session key. The code is still in `tools/` for anyone curious.
+
+Scripts are plain files. Rename them, move them between folders, edit them in a text editor. The app reloads when the directory changes.
+
+This is a personal project built for one game and one account. Expect rough edges. Read the game's terms of service before running it for long stretches.
 
 ---
 
@@ -135,28 +140,30 @@ build.ps1       compiles everything with csc.exe
 
 ## 中文
 
-MMAutopilot 帮你做玛奇 Mobile 里那些重复的动作：开技能面板、走到采集点、等计时器。它是靠看屏幕工作的，不碰网络。
+MMAutopilot 接手玛奇 Mobile 里那些重复的操作：开技能面板、走到采集点、等计时器。它读的是屏幕，不碰网络。
 
-绑定一次游戏窗口，点校验，程序会打开货币面板读出错币、金幣和魔族貢品。之后交给脚本库去点。脚本库就是磁盘上的普通文件夹，用资源管理器怎么整理，界面上就是怎么分组。
+绑定一次游戏窗口，跑一次校验。程序会打开货币面板，读出错币、金幣和魔族贡品，然后关掉面板。之后交给脚本库点。脚本库就是磁盘上的文件夹树，资源管理器里怎么分文件夹，界面上就是怎么分组。
 
-### 里面有什么
+### 功能
 
-- **窗口绑定**：从列表里挑游戏窗口，或者让它自己找 `UnityWndClass`。
-- **面板读取**：模板匹配定位三个货币图标，再用自建的数字字模读数值。金幣由两路识别交叉验证，读不准就放弃，不会把半截数字显示出来。
-- **脚本库**：`scripts/` 下的 `.mmap` 文件，子文件夹在界面上是可展开的节点。一个变体一个脚本（一种树、一条路线），比一堆下拉框省事。
-- **文件夹分组**：`scripts/伐木/雷擊樹.mmap` 在列表里就是 伐木 → 雷擊樹。
-- **脚本录制器（MMRecorder）**：独立小软件。按 F9 开始，正常玩，按 F10 停，填好信息保存。你点过的位置、拖拽、滚轮、按键连同时间间隔都会变成可回放的脚本。
-- **吸附小窗**：主窗口能收成 320px 宽的一条，贴在游戏窗口左边跟着走，选脚本的时候游戏画面还看得见。
-- **运行日志**：每一步操作都带时间戳。觉得哪里不对，从状态栏打开日志看。
-- **HTTP 控制**：程序在 `127.0.0.1:8737` 开了个本地接口（带 token），可以用别的窗口或者脚本遥控它。
+| 功能 | 说明 |
+| --- | --- |
+| 窗口绑定 | 从列表里挑游戏窗口，或者让程序自己找 `UnityWndClass`。 |
+| 面板读取 | 模板匹配定位三个货币图标，数值用自建的数字字模读出。金幣用两种方式各读一遍，两边一致才算数。 |
+| 脚本库 | `scripts/` 下的 `.mmap` 文件，子文件夹在界面上是可展开的节点。 |
+| 文件夹分组 | `scripts/伐木/雷擊樹.mmap` 显示成 伐木 → 雷擊樹。 |
+| 脚本录制 | 独立小软件 MMRecorder。按 F9 开始，正常玩，按 F10 停，填几项信息保存。点过的位置、拖拽、滚轮、按键连同时间间隔都会变成可回放的脚本。 |
+| 吸附小窗 | 主窗口能收成 320px 宽的一条，贴在游戏窗口左边跟着走，选脚本时游戏画面还看得见。 |
+| 运行日志 | 每步操作带时间戳。觉得哪里不对，从状态栏打开日志。 |
+| HTTP 控制 | 程序在 `127.0.0.1:8737` 开了带 token 的本地接口，别的窗口或脚本可以遥控它。 |
 
 ### 运行环境
 
 - Windows 10 或 11，64 位
-- .NET Framework 4.8（Windows 10 1903 以后自带）
-- WebView2 运行时（大多数 Windows 上已经有，没有就去微软官网装）
-- 游戏用**窗口模式**跑，别用独占全屏
-- Interception 驱动只在需要"失焦也能点"的驱动级鼠标时才用
+- .NET Framework 4.8（Windows 10 1903 以后和 Windows 11 自带）
+- WebView2 运行时（多数 Windows 已有，没有就去微软官网装）
+- 游戏用窗口模式跑，别用独占全屏
+- Interception 驱动只在需要“失焦也能点”的驱动级鼠标时才装
 
 ### 编译和启动
 
@@ -166,7 +173,7 @@ cd MMAutopilot
 build.ps1
 ```
 
-`build.ps1` 用的是 Windows 自带的 `csc.exe`，不需要 Visual Studio、MSBuild 或 NuGet 还原。编译出 `bin\MMAutopilot.exe` 和 `bin\MMRecorder.exe`，最后会核对 `bin\scripts` 里的 `.mmap` 数量和源目录一致，对不上就直接报错。
+`build.ps1` 用 Windows 自带的 `csc.exe`，不需要 Visual Studio、MSBuild 或 NuGet 还原。编译出 `bin\MMAutopilot.exe` 和 `bin\MMRecorder.exe`，最后核对 `bin\scripts` 里的 `.mmap` 数量和源目录一致，对不上就报错。
 
 ```bat
 run.cmd
@@ -178,7 +185,7 @@ run.cmd
 
 1. 打开游戏，登录，停在主界面。
 2. 程序里进 **窗口接入** → 扫描 → 选游戏窗口 → **绑定此窗口**。
-3. 点 **校验**。程序会打开货币面板、读数、关掉面板，然后把金币、银币、贡品数量显示出来。
+3. 点 **校验**。程序打开货币面板、读数、关掉面板，然后把金币、银币、贡品数量显示出来。
 4. 进 **脚本库**，展开文件夹，勾选脚本，设好循环次数和间隔，点 **开始挂机**。
 
 校验失败时程序会直接说失败，不会在没读通的情况下继续乱点。
@@ -192,7 +199,7 @@ run.cmd
 3. 按 **F10**。
 4. 点 **保存脚本**，填名称、类型、作者、描述，选保存文件夹。想让它直接出现在脚本库里，就存到程序的 `scripts` 目录。
 
-录制器会记下鼠标移动、点击、拖拽、滚轮和按键，连时间间隔一起记。屏幕坐标会自动换算成游戏窗口内的相对坐标，所以窗口挪了位置，回放依然对得上。
+录制器会记下鼠标移动、点击、拖拽、滚轮和按键，连时间间隔一起记。屏幕坐标会自动换算成游戏窗口内的相对坐标，窗口挪了位置，回放依然对得上。
 
 ### 脚本格式
 
@@ -221,11 +228,11 @@ run.cmd
 | `scroll` | 移到某点后滚轮 |
 | `key` | 向游戏窗口发送单个按键 |
 | `wait` | 等待 N 毫秒 |
-| `ask` | 弹出下拉选择，等用户确认；点取消就停掉整个脚本 |
+| `ask` | 弹出下拉选择并等待，点取消会停掉整个脚本 |
 | `loop` | 重复一组子步骤 |
 | `detect` / `branch` | 模板检测后走两条分支之一 |
 
-坐标是相对游戏窗口客户区的，所以移动窗口不会失效，但改窗口大小会。
+坐标相对游戏窗口客户区，移动窗口不会失效，改窗口大小会。
 
 ### 仓库结构
 
@@ -240,12 +247,15 @@ lib/            WebView2、Interception、WinDivert 等二进制
 build.ps1       用 csc.exe 编译全部
 ```
 
-### 一些实话
+### 备注
 
-- 读货币面板靠的是 OCR 加模板匹配。游戏默认窗口尺寸下比较稳，UI 缩放拉得太大就开始飘。
-- 最早试过抓包，走不通：有用的服务器帧用了会话级加密。相关代码还留在 `tools/` 里，供参考。
-- 脚本就是文件。改名、挪文件夹、用记事本改都行，目录一变程序会自己重新读。
-- 这是个只服务于一个游戏、一个账号的个人项目。别指望处处打磨过，长时间挂机之前先看看游戏的用户协议。
+面板识别靠 OCR 加模板匹配。游戏默认窗口尺寸下比较稳，UI 缩放拉得太大就开始飘。
+
+最早试过抓包，走不通。带名字、货币和伤害的服务器帧用了会话级加密。相关代码还留在 `tools/` 里。
+
+脚本就是文件。改名、挪文件夹、用记事本改都行，目录一变程序会自己重新读。
+
+这是个只服务于一个游戏、一个账号的个人项目，别指望处处打磨过。长时间挂机之前，先看看游戏的用户协议。
 
 ---
 
