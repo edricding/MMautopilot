@@ -922,7 +922,7 @@ function renderLogPanel() {
   const body = $('logpanel-body');
   if (!body) return;
   pushLogEvents(S.events);
-  const arr = LOGBUF.lines;
+  const arr = sortLogDesc(LOGBUF.lines);   // 最新在最上面
   const count = $('logpanel-count');
   if (count) count.textContent = String(arr.length);
   if (!arr.length) { body.innerHTML = '<div class="empty">暂无日志</div>'; return; }

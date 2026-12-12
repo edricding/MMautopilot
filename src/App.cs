@@ -890,26 +890,28 @@ namespace HermesLite
             int cx = icon.Value.X - bx;
             int cy = icon.Value.Y - by;
 
-            // ---- 2) 立刻把游戏窗口切到前台，再点金币图标 ----
-            EnsureForeground(_bound.Handle);
-            Thread.Sleep(150);
-            bool clicked = false;
-            if (InterceptionInput.Available) clicked = InterceptionInput.Click(_bound.Handle, cx, cy);
-            if (!clicked) { Log("校验失败：驱动级点击不可用"); return false; }
-            Thread.Sleep(1150);                      // 面板动画（太快截会抓到半透明状态）
-
-            // ---- 3) 读面板（只截上半屏，减少 OCR 面积）----
-            // 面板已打开，读取失败时重试（重新截图再读，最多 3 次）
+            // ---- 2/3) 点金币图标 → 读面板；没打开就重新点（最多 3 次）----
             PanelReader.Result pr = new PanelReader.Result();
-            for (int attempt = 0; attempt < 2; attempt++)
+            for (int attempt = 0; attempt < 3 && !pr.Ok; attempt++)
             {
-                SD.Bitmap pb = Cap.Capture(_bound.Handle, 0);
-                if (pb == null) { if (attempt == 1) { Log("校验失败：面板截图失败"); return false; } continue; }
-                try { pr = PanelReader.Read(pb); }
-                finally { pb.Dispose(); }
-                Program.L("panel debug: " + pr.Debug);
-                if (pr.Ok) break;
-                if (attempt < 1) Thread.Sleep(300);
+                EnsureForeground(_bound.Handle);
+                Thread.Sleep(150);
+                bool clicked = false;
+                if (InterceptionInput.Available) clicked = InterceptionInput.Click(_bound.Handle, cx, cy);
+                if (!clicked) { Log("校验失败：驱动级点击不可用"); return false; }
+                if (attempt == 0) Log("点击金币图标 " + cx + "," + cy);
+                else Log("面板没有打开，重新点击金币图标（第 " + (attempt + 1) + " 次）");
+                Thread.Sleep(1100);                      // 面板动画
+
+                for (int readTry = 0; readTry < 2 && !pr.Ok; readTry++)
+                {
+                    SD.Bitmap pb = Cap.Capture(_bound.Handle, 0);
+                    if (pb == null) { Thread.Sleep(250); continue; }
+                    try { pr = PanelReader.Read(pb); }
+                    finally { pb.Dispose(); }
+                    Program.L("panel debug: " + pr.Debug);
+                    if (!pr.Ok) Thread.Sleep(250);
+                }
             }
 
             if (!pr.Ok)
@@ -918,6 +920,7 @@ namespace HermesLite
                 Log("校验失败：" + _verifyMsg);
                 return false;                        // 不按 ESC
             }
+
 
             // ---- 4) 读到了 → ESC 回主界面 ----
             Input.RealEsc();
