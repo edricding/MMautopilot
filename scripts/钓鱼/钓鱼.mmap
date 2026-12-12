@@ -91,6 +91,35 @@
     },
     {
       "op": "wait",
+      "ms": 350
+    },
+    {
+      "op": "loop",
+      "times": 3,
+      "steps": [
+        {
+          "op": "find",
+          "template": "fish",
+          "region": [
+            1440,
+            1080,
+            176,
+            159
+          ],
+          "timeoutMs": 3500,
+          "intervalMs": 150,
+          "minScore": 0.18,
+          "click": true,
+          "desc": "上钩鱼图标（再次出现立刻点）"
+        },
+        {
+          "op": "wait",
+          "ms": 300
+        }
+      ]
+    },
+    {
+      "op": "wait",
       "ms": 900
     },
     {
