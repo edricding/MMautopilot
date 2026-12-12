@@ -372,9 +372,12 @@ namespace HermesLite
                             int timeout = (int)Num(step, "timeoutMs", 3000);
                             int interval = (int)Num(step, "intervalMs", 250);
                             double minScore = Num(step, "minScore", 0.10);
+                            List<object> offs = GetList(step, "clickOffset");
+                            int odx = offs != null && offs.Count > 0 ? (int)Num2(offs, 0) : 0;
+                            int ody = offs != null && offs.Count > 1 ? (int)Num2(offs, 1) : 0;
                             if (tplName.Length == 0) { Emit("find 步骤缺少 template"); break; }
                             FindAndClick(tplName, rg, click, timeout, interval, minScore,
-                                         Str(step, "desc", ""));
+                                         Str(step, "desc", ""), odx, ody);
                         }
                         break;
 
@@ -467,7 +470,8 @@ namespace HermesLite
         /// region 为 [x, y, w, h]（窗口客户区坐标），省略则整窗搜索。
         /// </summary>
         private void FindAndClick(string tplName, List<object> region, bool click,
-                                  int timeoutMs, int intervalMs, double minScore, string desc)
+                                  int timeoutMs, int intervalMs, double minScore, string desc,
+                                  int offX, int offY)
         {
             string tplPath = Path.Combine(MainWindow.AppDir, "templates", "detect", tplName + ".png");
             if (!File.Exists(tplPath))
@@ -534,7 +538,7 @@ namespace HermesLite
                                     int py = cy + hit.Value.Y;
                                     Emit("找到「" + (string.IsNullOrEmpty(desc) ? tplName : desc) + "」(" + px + "," + py
                                          + ") 误差 " + norm.ToString("0.000") + "，第 " + tries + " 次查找");
-                                    if (click) Tap(px, py, string.IsNullOrEmpty(desc) ? tplName : desc);
+                                    if (click) Tap(px + offX, py + offY, string.IsNullOrEmpty(desc) ? tplName : desc);
                                     return;
                                 }
                             }

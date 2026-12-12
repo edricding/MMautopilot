@@ -519,7 +519,7 @@ namespace HermesLite
                     case "click": ClickAt(arg); break;
                     case "rclick": RealClickAt(arg); break;
                     case "sclick": SendInputClickAt(arg); break;
-                    case "esc": if (_bound != null) Input.Esc(_bound.Handle); break;
+                    case "esc": if (_bound != null) { EnsureForeground(_bound.Handle); System.Threading.Thread.Sleep(120); Input.RealKeyEx(0x1B); } break;
                     case "readhud": RunHeavy("读取信息", delegate { ReadHud(true); }); break;
                     case "panel": RunHeavy("校验", delegate { FullVerify(); }); break;
                     case "readpanel": RunHeavy("校验", delegate { FullVerify(); }); break;
@@ -975,7 +975,9 @@ namespace HermesLite
             int x, y;
             if (!ParseXY(arg, out x, out y)) { Log("坐标格式应为 x,y"); return; }
             try { W32.SetForegroundWindow(_bound.Handle); Thread.Sleep(120); } catch { }
-            Input.Click(_bound.Handle, x, y);
+            // Unity 类游戏忽略 PostMessage，优先用驱动级点击
+            if (InterceptionInput.Available && InterceptionInput.Click(_bound.Handle, x, y)) { Log("点击 " + x + "," + y); return; }
+            Input.RealClick(_bound.Handle, x, y);
         }
 
         private void InterceptionClickAt(string arg)
@@ -1786,7 +1788,7 @@ namespace HermesLite
                     case "iclick": InterceptionClickAt(arg); break;
                     case "click": ClickAt(arg); break;
                     case "rclick": RealClickAt(arg); break;
-                    case "esc": if (_bound != null) Input.Esc(_bound.Handle); break;
+                    case "esc": if (_bound != null) { EnsureForeground(_bound.Handle); System.Threading.Thread.Sleep(120); Input.RealKeyEx(0x1B); } break;
                     case "panel": RunHeavy("校验", delegate { FullVerify(); }); break;
                     case "readpanel": RunHeavy("校验", delegate { FullVerify(); }); break;
                     case "folder": ScriptStore.OpenFolder(); break;
