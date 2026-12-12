@@ -92,6 +92,7 @@ Copy-Item (Join-Path $here 'assets\icon\app.ico')            (Join-Path $bin 'ap
 Copy-Item (Join-Path $here 'assets\icon\recorder.ico')       (Join-Path $bin 'recorder.ico') -Force
 Copy-Item (Join-Path $here 'ocr.ps1')                        (Join-Path $bin 'ocr.ps1') -Force
 Copy-Item (Join-Path $here 'tools\capture-template.cmd')    (Join-Path $bin 'capture-template.cmd') -Force
+Copy-Item (Join-Path $here 'tools\api.cmd')                 (Join-Path $bin 'api.cmd') -Force
 
 # WinDivert（抓包驱动）：dll 与 sys 必须放在同一目录
 if (Test-Path (Join-Path $lib 'WinDivert.dll')) {
