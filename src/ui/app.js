@@ -722,12 +722,12 @@ function updateRunButtons() {
   if (el.stopBtn) el.stopBtn.disabled = !running;
   if (el.startBtn) {
     el.startBtn.disabled = !S.ready && !running;
-    el.startBtn.textContent = running ? '停止挂机' : '开始挂机';
+    el.startBtn.textContent = running ? 'F8 停止挂机' : 'F7 开始挂机';
     el.startBtn.classList.toggle('is-stop', running);
   }
   if (runBtn) {
     runBtn.disabled = running ? false : (!S.ready || selectedScripts.length === 0);
-    runBtn.textContent = running ? '停止挂机' : '开始挂机';
+    runBtn.textContent = running ? 'F8 停止挂机' : 'F7 开始挂机';
     runBtn.classList.toggle('is-stop', running);
   }
 }
@@ -842,7 +842,7 @@ function renderDock() {
   const run = $('dock-run');
   if (run) {
     run.disabled = running ? false : (!S.ready || selectedScripts.length === 0);
-    run.textContent = running ? '停止挂机' : '开始挂机';
+    run.textContent = running ? 'F8 停止挂机' : 'F7 开始挂机';
     run.classList.toggle('is-stop', running);
   }
 

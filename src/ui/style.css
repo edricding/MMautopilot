@@ -1288,22 +1288,4 @@ body.is-dock .dock-actions { grid-template-columns: 1fr !important; }
   .btn-refresh.is-busy svg, .btn-refresh.is-done svg { animation: none; }
 }
 
-.keys-hint {
-  display: flex; align-items: center; flex-wrap: wrap;
-  gap: 6px;
-  margin: 10px 0 0;
-  font-size: 11px;
-  color: var(--ink-3);
-}
-.keys-hint span { color: var(--line); }
-.keys-hint kbd {
-  font-family: inherit;
-  font-size: 10.5px;
-  font-weight: 600;
-  line-height: 1.5;
-  color: var(--violet-deep);
-  background: var(--violet-soft);
-  border: 1px solid var(--violet-line);
-  border-radius: 6px;
-  padding: 1px 6px;
-}
+
